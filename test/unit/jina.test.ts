@@ -321,6 +321,19 @@ describe("jina provider", () => {
       expect(String(error)).not.toContain("account-1");
     });
 
+    it("keeps a long or unclosed account id out of a rejected read", async () => {
+      const uid = "a".repeat(70);
+      const body = `Balance too low (uid: ${uid}). Again (uid: ${uid}`;
+      mockGetJSON.mockRejectedValueOnce(new HTTPError(402, "https://r.jina.ai/x", body));
+      const provider = await createJinaProvider({ apiKey: "key" });
+
+      const request = provider.read("https://example.com");
+
+      await expect(request).rejects.toMatchObject({
+        body: "Balance too low. Again",
+      } satisfies Partial<HTTPError>);
+    });
+
     it("keeps the account id out of a failed search envelope", async () => {
       mockGetJSON.mockResolvedValueOnce({
         code: 402,

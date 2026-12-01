@@ -96,8 +96,8 @@ export class JinaProvider extends Provider {
   }
 }
 
-/** Jina's `(uid: <account>)` tag says whose key failed, not why. */
-const ACCOUNT_ID = / ?\(uid:[^)]{0,64}\)/giu;
+/** Jina's `(uid: <account>)` tag, up to `)` or the end of the body. */
+const ACCOUNT_ID = / ?\(uid:[^)]*\)?/giu;
 
 /**
  * Strip Jina's account id before a failure message quotes the body.
