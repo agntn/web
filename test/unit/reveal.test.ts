@@ -1731,6 +1731,15 @@ describe("revealHtml", () => {
         ({ value }) => value,
       ),
     ).toEqual(["b"]);
+    expect(
+      ofKind(revealHtml("<table hidden><tr><td>a</td></tr>&#32;<tr><td>b</table>"), "hidden").map(
+        ({ value }) => value,
+      ),
+    ).toEqual(["a b"]);
+    const slotted =
+      '<div><template shadowrootmode="open"><slot>fallback</slot><slot name="table"></slot></template>' +
+      '<table slot="table">&#32;<tr><td>b</table></div>';
+    expect(ofKind(revealHtml(slotted), "hidden")).toEqual([]);
   });
 
   it("assigns fostered text to the table parent's default shadow slot", () => {

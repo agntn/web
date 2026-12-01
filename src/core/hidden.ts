@@ -1362,7 +1362,7 @@ class HiddenScanner {
     const asWritten = token.cdata === true || (top?.name === "xmp" && !top.foreign);
     const text = asWritten ? token.text : decodeCharacterReferences(token.text);
     const source = asWritten ? {} : { written: token.text };
-    const index = textParentIndex(this.stack, text);
+    const index = textParentIndex(this.stack, () => text);
     const parent = this.stack[index];
     this.characters(text, line, parent?.label, {
       ...source,
@@ -1663,19 +1663,20 @@ function childText(token: HtmlText, foreign: boolean): string {
 /**
  * Find where table text lands after HTML foster parenting, without closing the open table.
  * @param stack - Elements still open at the text.
- * @param text - Decoded text; an all-HTML-whitespace run stays in its table element.
+ * @param text - Gives the decoded text, asked for only directly inside a table element, where an
+ *   all-HTML-whitespace run stays put.
  * @returns {number} The parent's stack position, or -1 for text at the document root.
  */
 function textParentIndex<T extends { readonly name: string; readonly foreign: boolean }>(
   stack: readonly T[],
-  text: string,
+  text: () => string,
 ): number {
   const top = stack.at(-1);
   if (
     top === undefined ||
     top.foreign ||
     !TABLE_TEXT_PARENTS.has(top.name) ||
-    /^[\t\n\f\r ]*$/u.test(text)
+    /^[\t\n\f\r ]*$/u.test(text())
   )
     return stack.length - 1;
   for (let index = stack.length - 1; index >= 0; index -= 1) {
@@ -1820,7 +1821,10 @@ class Nesting {
   /** @param token - Text, which joins a gathered sheet when its `<style>` holds it directly. */
   private addText(token: HtmlText): void {
     const parent = this.elements.items.at(-1);
-    this.request("", textParentIndex(this.elements.items, decodeCharacterReferences(token.text)));
+    this.request(
+      "",
+      textParentIndex(this.elements.items, () => decodeCharacterReferences(token.text)),
+    );
     if (parent?.sheet !== undefined) parent.sheet += childText(token, parent.foreign);
   }
 
