@@ -301,5 +301,40 @@ describe("jina provider", () => {
       } satisfies Partial<HTTPError>);
       await expect(request).rejects.toThrow("unsupported url");
     });
+
+    it("keeps the account id out of a rejected read", async () => {
+      const body = JSON.stringify({
+        code: 402,
+        name: "InsufficientBalanceError",
+        message: "Account balance not enough to run this query, please recharge. (uid: account-1)",
+        readableMessage: "InsufficientBalanceError: Account balance not enough. (UID: account-1)",
+      });
+      mockGetJSON.mockRejectedValueOnce(new HTTPError(402, "https://r.jina.ai/x", body));
+      const provider = await createJinaProvider({ apiKey: "key" });
+
+      const error = await provider.read("https://example.com").catch((error: unknown) => error);
+
+      expect(error).toBeInstanceOf(HTTPError);
+      expect(error).toMatchObject({ statusCode: 402 } satisfies Partial<HTTPError>);
+      expect(String(error)).toContain("please recharge.");
+      expect(String(error)).toContain("InsufficientBalanceError");
+      expect(String(error)).not.toContain("account-1");
+    });
+
+    it("keeps the account id out of a failed search envelope", async () => {
+      mockGetJSON.mockResolvedValueOnce({
+        code: 402,
+        status: 40203,
+        message: "Account balance not enough to run this query, please recharge. (uid: account-1)",
+      });
+      const provider = await createJinaProvider({ apiKey: "key" });
+
+      const request = provider.search("query");
+
+      await expect(request).rejects.toMatchObject({
+        statusCode: 402,
+        body: "Account balance not enough to run this query, please recharge.",
+      } satisfies Partial<HTTPError>);
+    });
   });
 });
