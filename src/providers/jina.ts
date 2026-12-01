@@ -76,7 +76,7 @@ export class JinaProvider extends Provider {
       assertJinaSuccess(response, url);
       return (response.data ?? []).map(mapSearchResult);
     } catch (error) {
-      throw normalizeError(error, "jina");
+      throw normalizeError(withoutAccountId(error), "jina");
     }
   }
 
@@ -91,9 +91,25 @@ export class JinaProvider extends Provider {
       assertJinaSuccess(response, requestUrl);
       return mapReadResult(response.data ?? { url, content: "" });
     } catch (error) {
-      throw normalizeError(error, "jina");
+      throw normalizeError(withoutAccountId(error), "jina");
     }
   }
+}
+
+/** Jina's `(uid: <account>)` tag, up to `)` or the end of the body. */
+const ACCOUNT_ID = / ?\(uid:[^)]*\)?/giu;
+
+/**
+ * Strip Jina's account id before a failure message quotes the body.
+ * @param error - Rejection to clean.
+ * @returns {unknown} The error, its body without the id.
+ */
+function withoutAccountId(error: unknown): unknown {
+  if (!(error instanceof HTTPError)) return error;
+  const body = error.body.replaceAll(ACCOUNT_ID, "");
+  if (body === error.body) return error;
+  const options = error.cause === undefined ? undefined : { cause: error.cause };
+  return new HTTPError(error.statusCode, error.url, body, options);
 }
 
 function requireApiKey(apiKey: string | undefined): string {
