@@ -48,7 +48,7 @@ catalogs:
     "@oh-my-pi/pi-coding-agent": 18.2.11
     "@types/node": 26.6.11
     "@vueuse/core": 15.0.0
-    ai: 7.0.184
+    ai: 7.0.189
     jiti: 2.7.0
     obuild: 0.4.45
     shiki: 4.5.0
