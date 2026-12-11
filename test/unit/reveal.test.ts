@@ -179,6 +179,9 @@ describe("revealHtml", () => {
     ],
     ["an open details", "<details open><summary>s</summary>x</details>"],
     ["a small negative margin", "<p style='text-indent:-2em'>x</p>"],
+    ["text after a bgsound", "<bgsound hidden>x"],
+    ["text after a basefont", "<basefont hidden>x"],
+    ["text after a frame", "<frame hidden>x"],
   ])("leaves %s in sight", (_label, html) => {
     expect(ofKind(revealHtml(html), "hidden")).toEqual([]);
   });

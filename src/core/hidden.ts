@@ -114,9 +114,12 @@ const FONT_BREAKOUT = ["color", "face", "size"];
 const VOID_ELEMENTS = new Set([
   "area",
   "base",
+  "basefont",
+  "bgsound",
   "br",
   "col",
   "embed",
+  "frame",
   "hr",
   "img",
   "input",
