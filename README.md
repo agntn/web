@@ -44,7 +44,7 @@ pnpm add ai
 npx @agntn/web "how many r in strawberry"
 ```
 
-```
+```text
 How many 'r's are in strawberry? And do LLMs know how to spell? - DEV Community
   https://dev.to/savannah_norem/how-many-rs-are-in-strawberry-and-do-llms-know-how-to-spell-2513
   Well the short answers are three and kind of… but not really. ... Any which way you cut it, there are three ‘r’s in stra...
@@ -68,7 +68,7 @@ Reading is different, that one works with nothing in your env:
 web read https://example.com
 ```
 
-```
+```text
 [provider=jina requested=auto] read https://example.com/
 Example Domain
   https://example.com/
@@ -86,7 +86,7 @@ A handful more, keys permitting:
 web search "typescript 7" "node.js 26" --provider all --json
 web search "rust 2027 edition" --provider brave --max-results 3
 web search "typescript 7" --provider exa --summary --full-text
-web search "typescript 7" --include-domains '["github.com"]' --start-published-date 2026-01-01
+web search "typescript 7" --include-domains github.com --start-published-date 2026-01-01
 web read https://example.com --format markdown --max-chars 20000 --json
 web search-image https://example.com/image.jpg --max-results 5
 web providers
@@ -104,7 +104,7 @@ web providers
 | `web providers`          | Who is configured and what each one can do    | `web providers`                                  |
 | `web mcp`                | The MCP server on stdio                       | `web mcp`                                        |
 
-`--provider` and `--max-results` work on every search. Domain, source, category and date filters go to the providers that understand them and get reported as ignored on the ones that don't. Lists are JSON arrays. Without `--json` you read what a model reads, and `--json` prints the data under `result`, the same object MCP sends. The full flag list is in the [CLI guide](https://web.agntn.dev/guide/cli).
+`--provider` and `--max-results` work on every search. Domain, source, category and date filters go to the providers that understand them and get reported as ignored on the ones that don't. Repeat a list flag for each value, or pass a JSON array. Without `--json` you read what a model reads, and `--json` prints the data under `result`, the same object MCP sends. The full flag list is in the [CLI guide](https://web.agntn.dev/guide/cli).
 
 ## 🧠 Library
 
