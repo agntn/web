@@ -24,7 +24,7 @@ catalog:
 catalogs:
   deps:
     "@agntn/hashes": 0.7.3
-    "@agntn/tools": 0.2.4
+    "@agntn/tools": 0.4.2
     "@modelcontextprotocol/server": 2.4.0
     better-sqlite3: 12.11.1
     docus: 5.15.1
