@@ -145,6 +145,7 @@ describe("revealHtml", () => {
     ["template", "<template><p>x</p></template>", "template content"],
     ["closed dialog", "<dialog><p>x</p></dialog>", "closed dialog"],
     ["popover", "<div popover>x</div>", "popover"],
+    ["an SVG element named frame", "<svg><frame hidden>x</frame></svg>", "hidden attribute"],
     ["closed details", "<details><summary>Hint</summary>x</details>", "closed details"],
     [
       "a rule after a quoted comment",

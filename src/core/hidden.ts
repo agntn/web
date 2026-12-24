@@ -1546,7 +1546,7 @@ class HiddenScanner {
  * @returns {boolean} Whether it closes where it opens.
  */
 function closesAtOnce(tag: HtmlStartTag, foreign: boolean): boolean {
-  return VOID_ELEMENTS.has(tag.name) || (foreign && tag.selfClosing);
+  return foreign ? tag.selfClosing : VOID_ELEMENTS.has(tag.name);
 }
 
 /**
