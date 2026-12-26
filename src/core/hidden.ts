@@ -217,14 +217,14 @@ const CLOSES_PARAGRAPH = new Set([
   "xmp",
 ]);
 const SHARED_SCOPE = ["applet", "marquee", "object", "table"];
-const CELL_SCOPE = ["caption", "td", "th"];
-const PARAGRAPH_SCOPE = [...SHARED_SCOPE, ...CELL_SCOPE, "button", "html", "template"];
-/** A nested `<html>` is stray, and a template already stops every end tag. */
+const PARAGRAPH_SCOPE = [...SHARED_SCOPE, "button", "caption", "html", "td", "th", "template"];
+/** The table itself protects an outer item. A cell or caption alone says nothing about nesting. */
 const ITEM_SCOPE = [...SHARED_SCOPE, "select"];
-/** An explicit `</li>` can cross a button or a section, but not an `ol` or `ul`. */
-const LI_SCOPE = [...ITEM_SCOPE, "ol", "ul"];
-const TABLE_ITEM_SCOPE = [...ITEM_SCOPE, ...CELL_SCOPE];
-const TABLE_LI_SCOPE = [...LI_SCOPE, ...CELL_SCOPE];
+const ITEM_END_SCOPE: Readonly<Record<string, readonly string[]>> = {
+  li: [...ITEM_SCOPE, "ol", "ul"],
+  dd: ITEM_SCOPE,
+  dt: ITEM_SCOPE,
+};
 
 /** Special elements a new list item never closes past, minus `search`, which Chromium 156 passes. */
 const LIST_ITEM_SCOPE = new Set(
@@ -705,7 +705,8 @@ class ElementStack<T extends Readonly<{ name: string; foreign: boolean; content:
   end(name: string): void {
     if (name === "p" || name === "br") this.leaveForeign();
     if (!this.isOpen(name)) return;
-    const index = this.endedAt(name);
+    const scope = Object.hasOwn(ITEM_END_SCOPE, name) ? ITEM_END_SCOPE[name] : undefined;
+    const index = this.endedAt(name, scope);
     while (index !== -1 && this.items.length > index) this.pop();
   }
 
@@ -735,23 +736,13 @@ class ElementStack<T extends Readonly<{ name: string; foreign: boolean; content:
   }
 
   /**
-   * @param name - An HTML end tag.
-   * @returns {readonly string[] | undefined} Its item boundaries. A stray cell needs a table to count.
-   */
-  private itemScope(name: string): readonly string[] | undefined {
-    if (name === "li") return this.isOpen("table") ? TABLE_LI_SCOPE : LI_SCOPE;
-    if (name === "dd" || name === "dt") return this.isOpen("table") ? TABLE_ITEM_SCOPE : ITEM_SCOPE;
-    return undefined;
-  }
-
-  /**
    * SVG and MathML end tags match through their own elements first, HTML ones stop at a fence.
    * @param name - An open element's name.
+   * @param scope - HTML boundaries for this end tag beyond the usual fences.
    * @returns {number} The index its end tag closes down to, or -1 when it closes nothing.
    */
-  private endedAt(name: string): number {
+  private endedAt(name: string, scope: readonly string[] | undefined): number {
     const table = FENCE_CROSSING_ENDS.has(name);
-    const scope = this.itemScope(name);
     let fenced = false;
     let index = this.items.length - 1;
     for (; this.items[index]?.foreign === true; index -= 1) {

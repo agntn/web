@@ -1114,6 +1114,16 @@ describe("revealHtml", () => {
     expect(ofKind(revealHtml(html), "hidden").map(({ value }) => value)).toEqual(["abc", "def"]);
   });
 
+  it("leaves cell and caption text visible when the hidden item starts inside the table", () => {
+    const html = [
+      "<table><li hidden>a<td></li>b</table>",
+      "<table><tr><dd hidden>c<th></dd>d</table>",
+      "<table><dt hidden>e<caption></dt>f</table>",
+    ].join("\n");
+
+    expect(ofKind(revealHtml(html), "hidden").map(({ value }) => value)).toEqual(["a", "c", "e"]);
+  });
+
   it("still closes a list item past a div, a p, a search or a stray <td>", () => {
     const html = [
       "<ul><li hidden>a<li>b</li></ul>",
