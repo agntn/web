@@ -165,6 +165,43 @@ describe("exa provider", () => {
       expect(result.summary).toBe("A brief summary");
     });
 
+    it.each([
+      { startPublishedDate: "2023-01-01" },
+      { endPublishedDate: "2025-01-01" },
+      { startPublishedDate: "2023-01-01", endPublishedDate: "2025-01-01" },
+    ])("flags only undated hits without changing their rank for %o", async (bounds) => {
+      const undated = { url: "https://example.com/undated", title: "Undated" };
+      mockPostJSON.mockResolvedValueOnce({
+        results: [
+          undated,
+          exaResponse.results[0],
+          { url: "https://example.com/blank", title: "Blank", publishedDate: "  " },
+        ],
+      });
+      const provider = await createSearchProvider("exa", { apiKey: "test-key" });
+      const results = await provider.search("query", bounds);
+
+      expect(mockPostJSON.mock.calls[0][1]).toMatchObject(bounds);
+      expect(results.map((hit) => hit.title)).toEqual(["Undated", "Test Result", "Blank"]);
+      expect(results.map((hit) => hit.metadata?.warning)).toEqual([
+        expect.stringContaining("no publication date"),
+        undefined,
+        expect.stringContaining("no publication date"),
+      ]);
+      expect(results.map((hit) => hit.publishedDate)).toEqual([undefined, "2024-01-01", undefined]);
+    });
+
+    it("leaves undated hits alone without a date filter", async () => {
+      mockPostJSON.mockResolvedValueOnce({
+        results: [{ url: "https://example.com/undated", title: "Undated" }],
+      });
+      const provider = await createSearchProvider("exa", { apiKey: "test-key" });
+      const [hit] = await provider.search("query", { endPublishedDate: "  " });
+
+      expect(hit.metadata).toBeUndefined();
+      expect(mockPostJSON.mock.calls[0][1].endPublishedDate).toBeUndefined();
+    });
+
     it("maps maxResults option to numResults in body", async () => {
       const provider = await createSearchProvider("exa", { apiKey: "test-key" });
       await provider.search("test query", { maxResults: 5 });

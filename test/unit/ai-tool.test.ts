@@ -989,7 +989,7 @@ describe("providersTool", () => {
       contentOptions: ["highlights", "summary", "fullText"],
     });
     expect(exa?.capabilities.search.resultFields).toEqual(
-      expect.arrayContaining(["highlights", "summary", "text"]),
+      expect.arrayContaining(["highlights", "summary", "text", "metadata"]),
     );
     expect(exa?.capabilities.searchImage).toEqual({ supported: false });
     expect(exa?.capabilities.read).toEqual({

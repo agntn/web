@@ -8,6 +8,7 @@ import type {
 import { Client } from "../core/client.ts";
 import { Provider } from "../core/provider.ts";
 import { AuthError, WebError, normalizeError } from "../core/errors.ts";
+import { optionalText } from "../core/options.ts";
 import { clip, snippet } from "../core/text.ts";
 
 interface ExaSearchRequest {
@@ -96,8 +97,8 @@ export class ExaProvider extends Provider {
       category: searchOptions.category,
       includeDomains: searchOptions.includeDomains,
       excludeDomains: searchOptions.excludeDomains,
-      startPublishedDate: searchOptions.startPublishedDate,
-      endPublishedDate: searchOptions.endPublishedDate,
+      startPublishedDate: optionalText(searchOptions.startPublishedDate),
+      endPublishedDate: optionalText(searchOptions.endPublishedDate),
       contents: {
         text: searchOptions.fullText ?? false,
         highlights: includeHighlights(searchOptions),
@@ -114,7 +115,8 @@ export class ExaProvider extends Provider {
         headers,
         searchOptions.signal,
       );
-      return response.results.map(mapResult);
+      const dateFiltered = Boolean(body.startPublishedDate || body.endPublishedDate);
+      return response.results.map((result) => mapResult(result, dateFiltered));
     } catch (error) {
       throw normalizeError(error, "exa");
     }
@@ -200,13 +202,22 @@ function includeHighlights(options?: SearchRequestOptions): boolean {
   return options?.highlights ?? true;
 }
 
-function mapResult(result: ExaResult): SearchResult {
+function mapResult(result: ExaResult, dateFiltered: boolean): SearchResult {
+  const publishedDate = optionalText(result.publishedDate);
   return {
     url: result.url,
     title: result.title ?? "",
     snippet: snippet(result.highlights?.[0] ?? result.text ?? ""),
     score: result.score,
-    publishedDate: result.publishedDate,
+    publishedDate,
+    ...(dateFiltered && !publishedDate
+      ? {
+          metadata: {
+            warning:
+              "Exa gave no publication date. This page may fall outside the requested range.",
+          },
+        }
+      : {}),
     author: result.author,
     image: result.image,
     favicon: result.favicon,

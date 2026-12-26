@@ -101,7 +101,7 @@ describe("providers command", () => {
       expect(output).toContain("contentOptions=highlights,summary,fullText");
       expect(output).toContain("searchLimit=10..100");
       expect(output).toContain(
-        "resultFields=score,publishedDate,author,image,favicon,text,highlights,summary",
+        "resultFields=score,publishedDate,author,image,favicon,text,highlights,summary,metadata",
       );
     });
 

@@ -256,6 +256,7 @@ describe("resolve", () => {
             "text",
             "highlights",
             "summary",
+            "metadata",
           ],
         },
         searchImage: { supported: false },
