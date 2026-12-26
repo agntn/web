@@ -216,9 +216,8 @@ const CLOSES_PARAGRAPH = new Set([
   "ul",
   "xmp",
 ]);
-const PARAGRAPH_SCOPE = [
+const DEFAULT_SCOPE = [
   "applet",
-  "button",
   "caption",
   "html",
   "marquee",
@@ -228,8 +227,15 @@ const PARAGRAPH_SCOPE = [
   "th",
   "template",
 ];
+const PARAGRAPH_SCOPE = [...DEFAULT_SCOPE, "button"];
+/** An explicit `</li>` can cross a button or a section, but not an `ol` or `ul`. */
+const END_SCOPE: Readonly<Record<string, readonly string[]>> = {
+  li: [...DEFAULT_SCOPE, "ol", "ul"],
+  dd: DEFAULT_SCOPE,
+  dt: DEFAULT_SCOPE,
+};
 
-/** Special elements a list item never closes past, minus `search`, which Chromium 156 passes. */
+/** Special elements a new list item never closes past, minus `search`, which Chromium 156 passes. */
 const LIST_ITEM_SCOPE = new Set(
   (
     "applet article aside blockquote button center dd details dir dl dt fieldset figcaption figure " +
@@ -708,7 +714,8 @@ class ElementStack<T extends Readonly<{ name: string; foreign: boolean; content:
   end(name: string): void {
     if (name === "p" || name === "br") this.leaveForeign();
     if (!this.isOpen(name)) return;
-    const index = this.endedAt(name);
+    const scope = Object.hasOwn(END_SCOPE, name) ? END_SCOPE[name] : undefined;
+    const index = this.endedAt(name, scope);
     while (index !== -1 && this.items.length > index) this.pop();
   }
 
@@ -740,9 +747,10 @@ class ElementStack<T extends Readonly<{ name: string; foreign: boolean; content:
   /**
    * SVG and MathML end tags match through their own elements first, HTML ones stop at a fence.
    * @param name - An open element's name.
+   * @param scope - HTML boundaries for this end tag beyond the usual fences.
    * @returns {number} The index its end tag closes down to, or -1 when it closes nothing.
    */
-  private endedAt(name: string): number {
+  private endedAt(name: string, scope: readonly string[] | undefined): number {
     const table = FENCE_CROSSING_ENDS.has(name);
     let fenced = false;
     let index = this.items.length - 1;
@@ -753,7 +761,7 @@ class ElementStack<T extends Readonly<{ name: string; foreign: boolean; content:
     for (; !fenced && index >= 0; index -= 1) {
       const element = this.items[index]!;
       if (!element.foreign && element.name === name) return index;
-      fenced = fences(element, table);
+      fenced = fences(element, table, scope);
     }
     return -1;
   }
@@ -1925,13 +1933,16 @@ function walledOff(element: Readonly<{ name: string; foreign: boolean }>): boole
 /**
  * @param element - An open element between a tag and what it may close.
  * @param table - Whether the tag checks table scope, which leaves SVG and MathML open.
- * @returns {boolean} Whether it ends the scope: a template, or SVG and MathML holding HTML.
+ * @param scope - Extra HTML boundaries for an explicit end tag.
+ * @returns {boolean} Whether the tag must stop here.
  */
 function fences(
   element: Readonly<{ name: string; foreign: boolean; content: Content }>,
   table: boolean,
+  scope?: readonly string[],
 ): boolean {
-  return walledOff(element) || (!table && element.foreign && SCOPE_FENCES.has(element.content));
+  if (element.foreign) return !table && SCOPE_FENCES.has(element.content);
+  return walledOff(element) || scope?.includes(element.name) === true;
 }
 
 /**

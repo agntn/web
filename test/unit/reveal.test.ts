@@ -1070,6 +1070,34 @@ describe("revealHtml", () => {
     ]);
   });
 
+  it.each([
+    ["li", "table"],
+    ["li", "object"],
+    ["li", "marquee"],
+    ["li", "ol"],
+    ["li", "ul"],
+    ["dd", "table"],
+    ["dd", "applet"],
+    ["dt", "object"],
+  ])("ignores </%s> inside a nested <%s>", (item, boundary) => {
+    const list = item === "li" ? "ul" : "dl";
+    const html = `<${list}><${item} hidden>a<${boundary}></${item}>b</${boundary}></${list}>`;
+
+    expect(ofKind(revealHtml(html), "hidden").map(({ value }) => value)).toEqual(["ab"]);
+  });
+
+  it.each([
+    ["li", "button"],
+    ["li", "section"],
+    ["dd", "ol"],
+    ["dt", "ul"],
+  ])("lets </%s> close the hidden item across <%s>", (item, container) => {
+    const list = item === "li" ? "ul" : "dl";
+    const html = `<${list}><${item} hidden>a<${container}></${item}>b</${list}>`;
+
+    expect(ofKind(revealHtml(html), "hidden").map(({ value }) => value)).toEqual(["a"]);
+  });
+
   it("still closes a list item past a div, a p, a search or a stray <td>", () => {
     const html = [
       "<ul><li hidden>a<li>b</li></ul>",
