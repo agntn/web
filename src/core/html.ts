@@ -68,9 +68,9 @@ const SPACE = /[\t\n\f\r ]/u;
 const ASCII_LETTER = /[A-Za-z]/u;
 const CDATA_OPEN = "<![CDATA[";
 const CDATA_CLOSE = "]]>";
-/** Markup that opens like a comment but is a declaration a reveal has no use for. */
+/** Neither a doctype nor an XML declaration is a hidden comment. */
 const DECLARATIONS: Readonly<Record<string, RegExp>> = {
-  "!": /^doctype\b/iu,
+  "!": /^doctype/iu,
   "?": /^xml(?=\s|\?|$)/iu,
 };
 /** Numeric references need no `;`, as browsers read `key&#8203word`; named ones do. */
@@ -132,6 +132,8 @@ const NAMED_REFERENCES: Readonly<Record<string, string>> = {
  * asked about, but not that one.
  */
 export interface HtmlTree {
+  /** A late doctype gets no say in document mode. */
+  readonly doctype?: (declaration: string) => void;
   /** Whether the `<![CDATA[` at this offset opens a section, which only SVG and MathML do. */
   readonly cdataAt: (offset: number) => boolean;
   /** Whether this script, style or the like opens as HTML rather than SVG or MathML. */
@@ -281,10 +283,12 @@ class Tokenizer {
   private readonly tokens: HtmlToken[] = [];
   private position = 0;
   private textStart = 0;
+  private doctype: HtmlTree["doctype"];
 
   constructor(html: string, tree: HtmlTree) {
     this.html = html;
     this.tree = tree;
+    this.doctype = tree.doctype;
   }
 
   *run(): Generator<HtmlToken> {
@@ -354,8 +358,13 @@ class Tokenizer {
     const end = close === -1 ? this.html.length : close;
     const text = this.html.slice(start + 2, end);
     const after = Math.min(this.html.length, end + 1);
-    if (DECLARATIONS[marker]?.test(text) === true) this.skip(start, after);
-    else this.emit({ kind: "comment", start, text }, after);
+    if (DECLARATIONS[marker]?.test(text) === true) {
+      this.skip(start, after);
+      if (marker === "!") {
+        this.doctype?.(text);
+        this.doctype = undefined;
+      }
+    } else this.emit({ kind: "comment", start, text }, after);
     return true;
   }
 
@@ -420,17 +429,19 @@ class Tokenizer {
 
   private emit(token: HtmlToken, end: number): void {
     this.flushText(token.start);
+    if (token.kind !== "comment") this.doctype = undefined;
     this.tokens.push(token);
     this.position = this.textStart = end;
   }
 
   private flushText(end: number): void {
     if (end > this.textStart) {
-      this.tokens.push({
-        kind: "text",
-        start: this.textStart,
-        text: this.html.slice(this.textStart, end),
-      });
+      const text = this.html.slice(this.textStart, end);
+      if (this.doctype !== undefined) {
+        const leading = this.textStart === 0 && text.startsWith("\uFEFF") ? text.slice(1) : text;
+        if (/[^\t\n\f\r ]/u.test(decodeCharacterReferences(leading))) this.doctype = undefined;
+      }
+      this.tokens.push({ kind: "text", start: this.textStart, text });
     }
     this.textStart = end;
   }

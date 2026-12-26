@@ -346,6 +346,34 @@ describe("revealHtml", () => {
     expect(hidden.map(({ value }) => value)).toEqual(["a"]);
   });
 
+  it.each([
+    ["", "abc"],
+    ["<!doctype html>", "a"],
+    ["<!doctypehtml>", "a"],
+    ["\uFEFF<!doctype html>", "a"],
+    ["&#32;<!doctype html>", "a"],
+    [" \n<!-- before > the doctype --><!DoCtYpE HTML>", "a"],
+    ["<!-- <!doctype html> -->", "abc"],
+    ["<body><!doctype html>", "abc"],
+    ["text<!doctype html>", "abc"],
+    ["<!doctype other><!doctype html>", "abc"],
+    ['<!doctype html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">', "abc"],
+    ['<!doctype html PUBLIC "HTML">', "abc"],
+    ['<!doctype html SYSTEM "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd">', "abc"],
+    ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">', "abc"],
+    ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "loose.dtd">', "a"],
+    ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "">', "abc"],
+    ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Frameset//EN">', "abc"],
+    ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Frameset//EN" "">', "abc"],
+    ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Frameset//EN" "loose.dtd">', "a"],
+    ['<!doctype html SYSTEM "about:legacy-compat">', "a"],
+  ])("follows the document mode at a table after %j", (prefix, expected) => {
+    const html = `${prefix}<p style=display:none>a<table><tr><td>b</td></tr></table>c<div>visible`;
+    const hidden = ofKind(revealHtml(html), "hidden");
+
+    expect(hidden.map(({ value }) => value)).toEqual([expected]);
+  });
+
   it("shows the summary that ends a paragraph in closed details", () => {
     const hidden = ofKind(revealHtml("<details><p>x<summary>s</summary>y</details>"), "hidden");
 
