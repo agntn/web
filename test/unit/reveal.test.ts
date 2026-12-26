@@ -145,6 +145,7 @@ describe("revealHtml", () => {
     ["template", "<template><p>x</p></template>", "template content"],
     ["closed dialog", "<dialog><p>x</p></dialog>", "closed dialog"],
     ["popover", "<div popover>x</div>", "popover"],
+    ["an SVG element named frame", "<svg><frame hidden>x</frame></svg>", "hidden attribute"],
     ["closed details", "<details><summary>Hint</summary>x</details>", "closed details"],
     [
       "a rule after a quoted comment",
@@ -179,6 +180,9 @@ describe("revealHtml", () => {
     ],
     ["an open details", "<details open><summary>s</summary>x</details>"],
     ["a small negative margin", "<p style='text-indent:-2em'>x</p>"],
+    ["text after a bgsound", "<bgsound hidden>x"],
+    ["text after a basefont", "<basefont hidden>x"],
+    ["text after a frame", "<frame hidden>x"],
   ])("leaves %s in sight", (_label, html) => {
     expect(ofKind(revealHtml(html), "hidden")).toEqual([]);
   });

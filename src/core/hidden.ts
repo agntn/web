@@ -114,9 +114,12 @@ const FONT_BREAKOUT = ["color", "face", "size"];
 const VOID_ELEMENTS = new Set([
   "area",
   "base",
+  "basefont",
+  "bgsound",
   "br",
   "col",
   "embed",
+  "frame",
   "hr",
   "img",
   "input",
@@ -1640,7 +1643,7 @@ class HiddenScanner {
  * @returns {boolean} Whether it closes where it opens.
  */
 function closesAtOnce(tag: HtmlStartTag, foreign: boolean): boolean {
-  return VOID_ELEMENTS.has(tag.name) || (foreign && tag.selfClosing);
+  return foreign ? tag.selfClosing : VOID_ELEMENTS.has(tag.name);
 }
 
 /**
