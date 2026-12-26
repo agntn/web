@@ -502,6 +502,25 @@ describe("web MCP server", () => {
     });
   });
 
+  it("warns the model when Exa returns an undated page before a cutoff", async () => {
+    vi.stubEnv("EXA_API_KEY", "test-key");
+    mockPostJSON.mockResolvedValueOnce({
+      results: [{ title: "Announcement", url: "https://example.com/news" }],
+    });
+    const client = await connectTestClient();
+    const response = await client.callTool({
+      name: "web_search",
+      arguments: { query: "news", provider: "exa", endPublishedDate: "2023-01-01T00:00:00Z" },
+    });
+
+    const warning = "outside the requested range";
+    expect(response.content).toHaveProperty("0.text", expect.stringContaining(warning));
+    expect(response.structuredContent).toHaveProperty(
+      "result.results.0.metadata.warning",
+      expect.stringContaining(warning),
+    );
+  });
+
   it("returns structured fanout search results", async () => {
     vi.stubEnv("EXA_API_KEY", "test-key");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("SearXNG unavailable")));
