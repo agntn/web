@@ -689,12 +689,12 @@ function tableEndsParagraph(declaration: string): boolean {
   const publicId = ids[1]?.slice(1, -1).toLowerCase() ?? "";
   const systemId = (ids[2] ?? ids[3])?.slice(1, -1).toLowerCase();
   if (systemId === "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd") return false;
-  return !quirksPublicId(publicId, systemId !== undefined);
+  return !quirksPublicId(publicId, Boolean(systemId));
 }
 
 /**
  * @param id - The public identifier, folded to lowercase.
- * @param hasSystem - HTML 4.01 Transitional and Frameset need a system ID to escape quirks.
+ * @param hasSystem - For HTML 4.01 Transitional and Frameset, an empty system ID counts as missing.
  * @returns {boolean} Whether the public ID puts the page in quirks mode.
  */
 function quirksPublicId(id: string, hasSystem: boolean): boolean {
