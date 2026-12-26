@@ -216,10 +216,11 @@ const CLOSES_PARAGRAPH = new Set([
   "ul",
   "xmp",
 ]);
-/** A nested `<html>` is stray, and a template already stops every end tag. */
-const ITEM_SCOPE = ["applet", "marquee", "object", "table"];
+const SHARED_SCOPE = ["applet", "marquee", "object", "table"];
 const CELL_SCOPE = ["caption", "td", "th"];
-const PARAGRAPH_SCOPE = [...ITEM_SCOPE, ...CELL_SCOPE, "button", "html", "template"];
+const PARAGRAPH_SCOPE = [...SHARED_SCOPE, ...CELL_SCOPE, "button", "html", "template"];
+/** A nested `<html>` is stray, and a template already stops every end tag. */
+const ITEM_SCOPE = [...SHARED_SCOPE, "select"];
 /** An explicit `</li>` can cross a button or a section, but not an `ol` or `ul`. */
 const LI_SCOPE = [...ITEM_SCOPE, "ol", "ul"];
 const TABLE_ITEM_SCOPE = [...ITEM_SCOPE, ...CELL_SCOPE];

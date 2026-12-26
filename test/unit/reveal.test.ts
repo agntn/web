@@ -1076,9 +1076,12 @@ describe("revealHtml", () => {
     ["li", "marquee"],
     ["li", "ol"],
     ["li", "ul"],
+    ["li", "select"],
     ["dd", "table"],
     ["dd", "applet"],
+    ["dd", "select"],
     ["dt", "object"],
+    ["dt", "select"],
   ])("ignores </%s> inside a nested <%s>", (item, boundary) => {
     const list = item === "li" ? "ul" : "dl";
     const html = `<${list}><${item} hidden>a<${boundary}></${item}>b</${boundary}></${list}>`;
