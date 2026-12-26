@@ -689,7 +689,7 @@ function tableEndsParagraph(declaration: string): boolean {
   const publicId = ids[1]?.slice(1, -1).toLowerCase() ?? "";
   const systemId = (ids[2] ?? ids[3])?.slice(1, -1).toLowerCase();
   if (systemId === "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd") return false;
-  return !quirksPublicId(publicId, Boolean(systemId));
+  return !quirksPublicId(publicId, systemId !== undefined);
 }
 
 /**

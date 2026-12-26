@@ -362,6 +362,9 @@ describe("revealHtml", () => {
     ['<!doctype html SYSTEM "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd">', "abc"],
     ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">', "abc"],
     ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "loose.dtd">', "a"],
+    ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "">', "a"],
+    ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Frameset//EN">', "abc"],
+    ['<!doctype html PUBLIC "-//W3C//DTD HTML 4.01 Frameset//EN" "">', "a"],
     ['<!doctype html SYSTEM "about:legacy-compat">', "a"],
   ])("follows the document mode at a table after %j", (prefix, expected) => {
     const html = `${prefix}<p style=display:none>a<table><tr><td>b</td></tr></table>c<div>visible`;
