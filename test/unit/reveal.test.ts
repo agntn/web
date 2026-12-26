@@ -1070,6 +1070,60 @@ describe("revealHtml", () => {
     ]);
   });
 
+  it.each([
+    ["li", "table"],
+    ["li", "object"],
+    ["li", "marquee"],
+    ["li", "ol"],
+    ["li", "ul"],
+    ["li", "select"],
+    ["dd", "table"],
+    ["dd", "applet"],
+    ["dd", "select"],
+    ["dt", "object"],
+    ["dt", "select"],
+  ])("ignores </%s> inside a nested <%s>", (item, boundary) => {
+    const list = item === "li" ? "ul" : "dl";
+    const html = `<${list}><${item} hidden>a<${boundary}></${item}>b</${boundary}></${list}>`;
+
+    expect(ofKind(revealHtml(html), "hidden").map(({ value }) => value)).toEqual(["ab"]);
+  });
+
+  it.each([
+    ["li", "button"],
+    ["li", "section"],
+    ["li", "td"],
+    ["li", "html"],
+    ["dd", "ol"],
+    ["dd", "th"],
+    ["dt", "ul"],
+    ["dt", "caption"],
+  ])("lets </%s> close the hidden item across <%s>", (item, container) => {
+    const list = item === "li" ? "ul" : "dl";
+    const html = `<${list}><${item} hidden>a<${container}></${item}>b</${list}>`;
+
+    expect(ofKind(revealHtml(html), "hidden").map(({ value }) => value)).toEqual(["a"]);
+  });
+
+  it("keeps the outer item hidden across an end tag in a table cell or caption", () => {
+    const html = [
+      "<ul><li hidden>a<table><tr><td></li>b</td></tr></table>c</li></ul>",
+      "<dl><dt hidden>d<table><caption></dt>e</caption></table>f</dt></dl>",
+    ].join("\n");
+
+    expect(ofKind(revealHtml(html), "hidden").map(({ value }) => value)).toEqual(["abc", "def"]);
+  });
+
+  it("leaves cell and caption text visible when the hidden item starts inside the table", () => {
+    const html = [
+      "<table><li hidden>a<td></li>b</table>",
+      "<table><tr><dd hidden>c<th></dd>d</table>",
+      "<table><dt hidden>e<caption></dt>f</table>",
+    ].join("\n");
+
+    expect(ofKind(revealHtml(html), "hidden").map(({ value }) => value)).toEqual(["a", "c", "e"]);
+  });
+
   it("still closes a list item past a div, a p, a search or a stray <td>", () => {
     const html = [
       "<ul><li hidden>a<li>b</li></ul>",
