@@ -1089,13 +1089,26 @@ describe("revealHtml", () => {
   it.each([
     ["li", "button"],
     ["li", "section"],
+    ["li", "td"],
+    ["li", "html"],
     ["dd", "ol"],
+    ["dd", "th"],
     ["dt", "ul"],
+    ["dt", "caption"],
   ])("lets </%s> close the hidden item across <%s>", (item, container) => {
     const list = item === "li" ? "ul" : "dl";
     const html = `<${list}><${item} hidden>a<${container}></${item}>b</${list}>`;
 
     expect(ofKind(revealHtml(html), "hidden").map(({ value }) => value)).toEqual(["a"]);
+  });
+
+  it("keeps the outer item hidden across an end tag in a table cell or caption", () => {
+    const html = [
+      "<ul><li hidden>a<table><tr><td></li>b</td></tr></table>c</li></ul>",
+      "<dl><dt hidden>d<table><caption></dt>e</caption></table>f</dt></dl>",
+    ].join("\n");
+
+    expect(ofKind(revealHtml(html), "hidden").map(({ value }) => value)).toEqual(["abc", "def"]);
   });
 
   it("still closes a list item past a div, a p, a search or a stray <td>", () => {
