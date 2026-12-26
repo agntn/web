@@ -23,7 +23,7 @@ catalog:
 # One version per name for the library and docs/, which bundles the library from ../src.
 catalogs:
   deps:
-    "@agntn/hashes": 0.7.3
+    "@agntn/hashes": 0.8.0
     "@agntn/tools": 0.4.2
     "@modelcontextprotocol/server": 2.4.0
     better-sqlite3: 12.11.1
@@ -35,7 +35,7 @@ catalogs:
     ufo: 1.6.4
     zod: 4.6.7
   dev:
-    "@agntn/ox": 0.1.0
+    "@agntn/ox": 0.2.0
     "@earendil-works/pi-coding-agent": 1.0.2
     "@earendil-works/pi-tui": 1.0.2
     "@iconify-json/lucide": 1.2.160
