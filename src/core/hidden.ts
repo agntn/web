@@ -172,7 +172,7 @@ const VISIBLE_VALUES: Readonly<Record<string, RegExp>> = {
 const FIELD_ELEMENTS = new Set(["input", "select", "textarea", "button"]);
 /** Raw text a browser never draws: code, and the fallbacks for frames and plugins. */
 const UNDRAWN_ELEMENTS = new Set(["script", "style", "iframe", "noembed", "noframes", "title"]);
-/** Start tags that close an open `<p>`. `<table>` does it in quirks mode too, unlike browsers. */
+/** Start tags that close a paragraph regardless of the doctype. */
 const CLOSES_PARAGRAPH = new Set([
   "address",
   "article",
@@ -212,7 +212,6 @@ const CLOSES_PARAGRAPH = new Set([
   "search",
   "section",
   "summary",
-  "table",
   "ul",
   "xmp",
 ]);
@@ -617,6 +616,98 @@ export function invisibleCharacters(text: string): HiddenFinding[] {
   );
 }
 
+/** HTML picks quirks by public ID prefix, not by version. */
+const QUIRKS_PREFIXES = [
+  "+//silmaril//dtd html pro v0r11 19970101//",
+  "-//as//dtd html 3.0 aswedit + extensions//",
+  "-//advasoft ltd//dtd html 3.0 aswedit + extensions//",
+  "-//ietf//dtd html 2.0 level 1//",
+  "-//ietf//dtd html 2.0 level 2//",
+  "-//ietf//dtd html 2.0 strict level 1//",
+  "-//ietf//dtd html 2.0 strict level 2//",
+  "-//ietf//dtd html 2.0 strict//",
+  "-//ietf//dtd html 2.0//",
+  "-//ietf//dtd html 2.1e//",
+  "-//ietf//dtd html 3.0//",
+  "-//ietf//dtd html 3.2 final//",
+  "-//ietf//dtd html 3.2//",
+  "-//ietf//dtd html 3//",
+  "-//ietf//dtd html level 0//",
+  "-//ietf//dtd html level 1//",
+  "-//ietf//dtd html level 2//",
+  "-//ietf//dtd html level 3//",
+  "-//ietf//dtd html strict level 0//",
+  "-//ietf//dtd html strict level 1//",
+  "-//ietf//dtd html strict level 2//",
+  "-//ietf//dtd html strict level 3//",
+  "-//ietf//dtd html strict//",
+  "-//ietf//dtd html//",
+  "-//metrius//dtd metrius presentational//",
+  "-//microsoft//dtd internet explorer 2.0 html strict//",
+  "-//microsoft//dtd internet explorer 2.0 html//",
+  "-//microsoft//dtd internet explorer 2.0 tables//",
+  "-//microsoft//dtd internet explorer 3.0 html strict//",
+  "-//microsoft//dtd internet explorer 3.0 html//",
+  "-//microsoft//dtd internet explorer 3.0 tables//",
+  "-//netscape comm. corp.//dtd html//",
+  "-//netscape comm. corp.//dtd strict html//",
+  "-//o'reilly and associates//dtd html 2.0//",
+  "-//o'reilly and associates//dtd html extended 1.0//",
+  "-//o'reilly and associates//dtd html extended relaxed 1.0//",
+  "-//sq//dtd html 2.0 hotmetal + extensions//",
+  "-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//",
+  "-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//",
+  "-//spyglass//dtd html 2.0 extended//",
+  "-//sun microsystems corp.//dtd hotjava html//",
+  "-//sun microsystems corp.//dtd hotjava strict html//",
+  "-//w3c//dtd html 3 1995-03-24//",
+  "-//w3c//dtd html 3.2 draft//",
+  "-//w3c//dtd html 3.2 final//",
+  "-//w3c//dtd html 3.2//",
+  "-//w3c//dtd html 3.2s draft//",
+  "-//w3c//dtd html 4.0 frameset//",
+  "-//w3c//dtd html 4.0 transitional//",
+  "-//w3c//dtd html experimental 19960712//",
+  "-//w3c//dtd html experimental 970421//",
+  "-//w3c//dtd w3 html//",
+  "-//w3o//dtd w3 html 3.0//",
+  "-//webtechs//dtd mozilla html 2.0//",
+  "-//webtechs//dtd mozilla html//",
+];
+
+/**
+ * @param declaration - The first doctype, without `<!` and `>`.
+ * @returns {boolean} A table ends a paragraph in standards and limited quirks mode alike.
+ */
+function tableEndsParagraph(declaration: string): boolean {
+  if (/^doctype[\t\n\f\r ]*html[\t\n\f\r ]*$/iu.test(declaration)) return true;
+  const ids =
+    /^doctype[\t\n\f\r ]*html[\t\n\f\r ]+(?:public[\t\n\f\r ]*("[^"]*"|'[^']*')(?:[\t\n\f\r ]*("[^"]*"|'[^']*'))?|system[\t\n\f\r ]*("[^"]*"|'[^']*'))[\t\n\f\r ]*$/iu.exec(
+      declaration,
+    );
+  if (!ids) return false;
+  const publicId = ids[1]?.slice(1, -1).toLowerCase() ?? "";
+  const systemId = (ids[2] ?? ids[3])?.slice(1, -1).toLowerCase();
+  if (systemId === "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd") return false;
+  return !quirksPublicId(publicId, Boolean(systemId));
+}
+
+/**
+ * @param id - The public identifier, folded to lowercase.
+ * @param hasSystem - HTML 4.01 Transitional and Frameset need a system ID to escape quirks.
+ * @returns {boolean} Whether the public ID puts the page in quirks mode.
+ */
+function quirksPublicId(id: string, hasSystem: boolean): boolean {
+  if (!hasSystem && /^-\/\/w3c\/\/dtd html 4\.01 (?:frameset|transitional)\/\//u.test(id))
+    return true;
+  return (
+    id === "html" ||
+    id === "-//w3o//dtd w3 html strict 3.0//en//" ||
+    id === "-/w3c/dtd html 4.0 transitional/en" ||
+    QUIRKS_PREFIXES.some((prefix) => id.startsWith(prefix))
+  );
+}
+
 /**
  * Open elements, closed the way the walk models the HTML tree builder. Implied ends follow HTML for
  * paragraphs, lists, options, tables and headings; the rest of its error recovery is out of scope.
@@ -637,21 +728,26 @@ class ElementStack<T extends Readonly<{ name: string; foreign: boolean; content:
   /**
    * Close whatever an HTML start tag ends without saying so; one in SVG or MathML ends nothing.
    * @param tag - The tag about to open.
+   * @param closeAtTable - Whether a table ends a paragraph in this document.
    * @returns {boolean} False for a second `<html>`, `<head>` or `<body>`, which opens nothing.
    */
-  opens(tag: HtmlStartTag): boolean {
+  opens(tag: HtmlStartTag, closeAtTable: boolean): boolean {
     const { name } = tag;
     this.breakOut(tag);
     if (this.namespaceAt(name) !== "html") return true;
-    this.closeImplied(name);
+    this.closeImplied(name, closeAtTable);
     return !SINGLETON_ELEMENTS.has(name) || !this.isOpen(name);
   }
 
-  /** @param name - An HTML tag that may end an open list item, cell, `<p>` or heading. */
-  private closeImplied(name: string): void {
+  /**
+   * @param name - An HTML tag that may end an open list item, cell, `<p>` or heading.
+   * @param closeAtTable - False in quirks mode.
+   */
+  private closeImplied(name: string, closeAtTable: boolean): void {
     const rule = Object.hasOwn(IMPLIED_END, name) ? IMPLIED_END[name] : undefined;
     if (rule !== undefined) this.closeWithin(rule);
-    if (CLOSES_PARAGRAPH.has(name)) this.closeWithin(PARAGRAPH_END);
+    const endsParagraph = name === "table" ? closeAtTable : CLOSES_PARAGRAPH.has(name);
+    if (endsParagraph) this.closeWithin(PARAGRAPH_END);
     if (HEADINGS.has(name) && HEADINGS.has(this.items.at(-1)?.name ?? "")) this.pop();
   }
 
@@ -940,6 +1036,9 @@ class HiddenScanner {
       this.fileStyle(css, root);
     });
     const tree: HtmlTree = {
+      doctype: (declaration) => {
+        nesting.closeAtTable = tableEndsParagraph(declaration);
+      },
       cdataAt: (offset) => nesting.cdataAt(offset),
       rawTextAt: (tag) => nesting.rawTextAt(tag),
     };
@@ -1130,7 +1229,7 @@ class HiddenScanner {
   }
 
   private start(tag: HtmlStartTag): void {
-    if (!this.elements.opens(tag)) return;
+    if (!this.elements.opens(tag, this.nesting.closeAtTable)) return;
     const place = { label: labelOf(tag), line: this.lineOf(tag.start) };
     const namespace = this.elements.namespaceAt(tag.name);
     const foreign = namespace !== "html";
@@ -1722,6 +1821,8 @@ interface Move {
 
 /** What the sheet pass sits in, on the same stack the walk keeps: inert templates, shadow roots. */
 class Nesting {
+  /** Without a doctype, tables stay inside paragraphs. */
+  closeAtTable = false;
   /** Hosts by token index, the ones with light DOM ahead of their shadow root's template. */
   readonly moves = new Map<number, Move>();
   /** Offsets of the `<![CDATA[` that open a section, so the walk splits the page the same way. */
@@ -1821,7 +1922,7 @@ class Nesting {
   /** @param tag - A start tag; a second `<html>`, `<head>` or `<body>` opens nothing. */
   private start(tag: HtmlStartTag): void {
     this.opened = "html";
-    if (this.elements.opens(tag)) this.open(tag);
+    if (this.elements.opens(tag, this.closeAtTable)) this.open(tag);
   }
 
   /** @param token - Text, which joins a gathered sheet when its `<style>` holds it directly. */
