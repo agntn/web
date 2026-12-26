@@ -23,7 +23,9 @@ const providerEnvKeys = [
 ] as const;
 
 vi.mock("../src/core/client.ts", () => ({
-  Client: vi.fn(),
+  Client: vi.fn(function ClientMock() {
+    return { getJSON: mockGetJSON };
+  }),
   defaultClient: vi.fn(() => ({
     getJSON: mockGetJSON,
     postJSON: mockPostJSON,
@@ -728,6 +730,54 @@ describe("web MCP server", () => {
         failures: [],
       },
     });
+  });
+
+  it("shows the age of a Context cache hit without copying private metadata into the text", async () => {
+    vi.stubEnv("CONTEXT_DEV_API_KEY", "test-key");
+    const url = "https://example.com/news";
+    const cache = { status: "hit", age_ms: 204664 };
+    mockGetJSON.mockReset().mockResolvedValueOnce({
+      url,
+      markdown: "Yesterday's news",
+      metadata: { finalUrl: url },
+      cache_metadata: cache,
+      key_metadata: { credits_remaining: 99123 },
+    });
+    const client = await connectTestClient();
+    const response = await client.callTool({
+      name: "web_read",
+      arguments: { url, provider: "context" },
+    });
+
+    const text = (response.content as Array<{ text: string }>)[0]?.text ?? "";
+    expect(text).toContain("Cache hit (204.664s old)\n\nYesterday's news");
+    expect(text).not.toContain("99123");
+    expect(response.structuredContent).toMatchObject({
+      result: { result: { metadata: { cacheMetadata: cache } } },
+    });
+  });
+
+  it("dates only the cached Firecrawl page in a batch", async () => {
+    vi.stubEnv("FIRECRAWL_API_KEY", "test-key");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-23T10:57:00.015Z"));
+    const cachedAt = "2026-09-23T10:56:56.515Z";
+    mockPostJSON
+      .mockReset()
+      .mockResolvedValueOnce({ success: true, data: { markdown: "Copy", metadata: { cachedAt } } })
+      .mockResolvedValueOnce({
+        success: true,
+        data: { markdown: "Fresh", metadata: { cacheState: "miss" } },
+      });
+    const client = await connectTestClient();
+    const response = await client.callTool({
+      name: "web_read",
+      arguments: { provider: "firecrawl", url: ["https://example.com/a", "https://example.com/b"] },
+    });
+
+    const text = (response.content as Array<{ text: string }>)[0]?.text ?? "";
+    expect(text).toContain("Cache hit (3.5s old)\n\nCopy");
+    expect(text).toContain("   https://example.com/b\n\nFresh");
   });
 
   it("keeps terminal escapes from a page out of the text and in the data", async () => {

@@ -190,7 +190,7 @@ export function imageSearchText(
  */
 export function readText(answer: ReadAnswerView): string {
   const header = `[provider=${line(answer.provider, 80)} requested=${line(answer.requestedProvider, 80)}${ignoredLabel(answer.ignoredOptions)}] read ${line(answer.result.url, 200)}`;
-  return withHeader([header, ...fallbackLines(answer)].join("\n"), pageLines(answer.result));
+  return withHeader([header, ...fallbackLines(answer)].join("\n"), pageLines(answer));
 }
 
 /**
@@ -210,7 +210,7 @@ export function readBatchText(
         );
       }
       const tagged = `${header} [provider=${line(outcome.provider, 80)} requested=${line(outcome.requestedProvider, 80)}${ignoredLabel(outcome.ignoredOptions)}]`;
-      return withHeader([tagged, ...fallbackLines(outcome)].join("\n"), pageLines(outcome.result));
+      return withHeader([tagged, ...fallbackLines(outcome)].join("\n"), pageLines(outcome));
     })
     .join("\n\n");
 }
@@ -738,10 +738,43 @@ type PageView = Readonly<
 > & {
   readonly links?: readonly string[];
   readonly images?: readonly string[];
+  readonly metadata?: Readonly<Record<string, unknown>>;
 };
 
-function pageLines(page: PageView): string[] {
+function contextCacheHit(cache: unknown): string | undefined {
+  if (
+    typeof cache !== "object" ||
+    cache === null ||
+    !("status" in cache) ||
+    cache.status !== "hit"
+  ) {
+    return undefined;
+  }
+  return cacheLabel("age_ms" in cache ? cache.age_ms : undefined);
+}
+
+function cacheHit({ provider, result: { metadata } }: ReadAnswerView): string | undefined {
+  if (!metadata) return undefined;
+  if (provider === "context") return contextCacheHit(metadata.cacheMetadata);
+  if (provider !== "firecrawl") return undefined;
+
+  const { cachedAt } = metadata;
+  if (typeof cachedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T/u.test(cachedAt)) return undefined;
+  const age = Date.now() - Date.parse(cachedAt);
+  return age >= 0 ? cacheLabel(age) : undefined;
+}
+
+function cacheLabel(ms: unknown): string {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "Cache hit";
+  const age = ms < 1000 ? `${ms}ms` : `${ms / 1000}s`;
+  return `Cache hit (${age} old)`;
+}
+
+function pageLines(answer: ReadAnswerView): string[] {
+  const page = answer.result;
   const lines = [line(page.title || "(no title)", 500), `   ${line(page.url, 500)}`];
+  const cache = cacheHit(answer);
+  if (cache) lines.push(`   ${cache}`);
   if (page.description) lines.push(`   ${line(page.description, 160)}`);
   if (page.content) lines.push("", sanitizeTerminalContent(page.content));
   if (page.truncated) {

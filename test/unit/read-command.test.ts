@@ -117,6 +117,49 @@ describe("read command", () => {
     expect(mockReadUrlDetailed.mock.calls[0]?.[1]).toHaveProperty("noCache", undefined);
   });
 
+  it("distinguishes a zero-age hit from a miss after fallback", async () => {
+    const urls = ["https://example.com/hit", "https://example.com/miss"];
+    mockReadBatchDetailed.mockResolvedValueOnce(
+      urls.map((url, index) => ({
+        url,
+        result: {
+          url,
+          content: "Page",
+          metadata: { cacheMetadata: { status: index === 0 ? "hit" : "miss", age_ms: 0 } },
+        },
+        requestedProvider: "auto",
+        provider: "context",
+        attempts: ["jina", "context"],
+        failures: [{ provider: "jina", error: "HTTP 402" }],
+      })),
+    );
+
+    const { stdout } = await runWeb("read", ...urls);
+
+    expect(stdout).toContain("   https://example.com/hit\n   Cache hit (0ms old)\n\nPage");
+    expect(stdout).toContain("   https://example.com/miss\n\nPage");
+  });
+
+  it("keeps a reported hit but never prints a negative age or a date guessed from junk", async () => {
+    const urls = ["https://example.com/one", "https://example.com/two"];
+    const metadata = [{ cacheMetadata: { status: "hit", age_ms: -1 } }, { cachedAt: "1" }];
+    mockReadBatchDetailed.mockResolvedValueOnce(
+      ["context", "firecrawl"].map((provider, i) => ({
+        url: urls[i],
+        result: { url: urls[i], content: "Page", metadata: metadata[i] },
+        requestedProvider: "auto",
+        provider,
+        attempts: [provider],
+        failures: [],
+      })),
+    );
+
+    const { stdout } = await runWeb("read", ...urls);
+
+    expect(stdout).toContain("   https://example.com/one\n   Cache hit\n\nPage");
+    expect(stdout).toContain("   https://example.com/two\n\nPage");
+  });
+
   it("prints requested links and images in human output", async () => {
     mockReadUrlDetailed.mockResolvedValueOnce({
       result: {
