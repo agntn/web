@@ -94,7 +94,7 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     contentOptions: ["highlights", "summary", "fullText"],
     pagination: false,
     resultLimit: "10, up to 100",
-    resultFields: ["score", "publishedDate", "author", "image", "favicon", "text", "highlights", "summary"],
+    resultFields: ["score", "publishedDate", "author", "image", "favicon", "text", "highlights", "summary", "metadata"],
     readFormats: ["markdown"],
     readOptions: ["timeout", "noCache"],
     about:

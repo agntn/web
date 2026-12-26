@@ -77,6 +77,7 @@ export const builtins: readonly ProviderEntry[] = [
         "text",
         "highlights",
         "summary",
+        "metadata",
       ],
     },
     read: {
