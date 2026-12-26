@@ -1358,8 +1358,7 @@ class HiddenScanner {
   private text(token: HtmlText): void {
     const line = this.lineOf(token.start);
     if (this.rawText(token, line)) return;
-    const top = this.stack.at(-1);
-    const asWritten = token.cdata === true || (top?.name === "xmp" && !top.foreign);
+    const asWritten = token.cdata === true || showsReferences(this.stack.at(-1));
     const text = asWritten ? token.text : decodeCharacterReferences(token.text);
     const source = asWritten ? {} : { written: token.text };
     const index = textParentIndex(this.stack, () => text);
@@ -1649,6 +1648,14 @@ function linkApplies(tag: HtmlStartTag): boolean {
 function styleIsCss(tag: HtmlStartTag): boolean {
   const type = attribute(tag, "type");
   return type === undefined || type === "" || type.toLowerCase() === "text/css";
+}
+
+/**
+ * @param element - The element holding the page text.
+ * @returns {boolean} Whether a reader sees all five characters of `&amp;`.
+ */
+function showsReferences(element: Pick<OpenElement, "name" | "foreign"> | undefined): boolean {
+  return element?.foreign === false && (element.name === "xmp" || element.name === "plaintext");
 }
 
 /**

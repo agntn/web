@@ -134,7 +134,7 @@ const NAMED_REFERENCES: Readonly<Record<string, string>> = {
 export interface HtmlTree {
   /** Whether the `<![CDATA[` at this offset opens a section, which only SVG and MathML do. */
   readonly cdataAt: (offset: number) => boolean;
-  /** Whether this script, style or the like opens as HTML and holds text up to its end tag. */
+  /** Whether this script, style or the like opens as HTML rather than SVG or MathML. */
   readonly rawTextAt: (tag: HtmlStartTag) => boolean;
 }
 
@@ -382,7 +382,9 @@ class Tokenizer {
     const { attributes, selfClosing } = tag;
     const token: HtmlStartTag = { kind: "start", start, name, attributes, selfClosing };
     this.emit(token, tag.end);
-    if (RAW_TEXT.has(name) && this.tree.rawTextAt(token)) this.readRawText(name);
+    // Even </plaintext> is text. Leave it all for the final flush.
+    if (name === "plaintext" && this.tree.rawTextAt(token)) this.position = this.html.length;
+    else if (RAW_TEXT.has(name) && this.tree.rawTextAt(token)) this.readRawText(name);
     return true;
   }
 

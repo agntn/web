@@ -1647,6 +1647,36 @@ describe("revealHtml", () => {
     ]);
   });
 
+  it("reads even the closing plaintext tag as text", () => {
+    const rest = "a &amp; <b hidden>b</b></plaintext><!--still text-->&#8203;";
+
+    expect(revealHtml(`<!doctype html><plaintext>${rest}`)).toEqual([]);
+    expect(revealHtml(`<PLAINTEXT hidden>${rest}`)).toEqual([
+      expect.objectContaining({ kind: "hidden", element: "plaintext", value: rest }),
+    ]);
+  });
+
+  it("ignores stylesheets written out in plaintext", () => {
+    const html =
+      '<p>shown</p><plaintext><style>p{display:none}</style><link rel=stylesheet href="a.css">';
+
+    expect(linkedStylesheets(html, { url: "https://example.com/" })).toEqual([]);
+    expect(ofKind(revealHtml(html), "hidden")).toEqual([]);
+  });
+
+  it("keeps SVG plaintext in SVG and switches back to HTML inside foreignObject", () => {
+    const html = [
+      "<svg style='display:none'><plaintext>a &amp; <text>b</text></plaintext></svg>",
+      "<p hidden>c</p>",
+      "<svg><foreignObject><plaintext><b hidden>d</b>",
+    ].join("\n");
+
+    expect(ofKind(revealHtml(html), "hidden").map(({ line, value }) => [line, value])).toEqual([
+      [1, "a & b"],
+      [2, "c"],
+    ]);
+  });
+
   it("lets no SVG or MathML tag close a paragraph or a table cell", () => {
     const html = [
       "<p hidden>a<svg><xmp/></svg>b</p>",
