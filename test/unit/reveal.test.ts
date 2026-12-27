@@ -1499,6 +1499,13 @@ describe("revealHtml", () => {
     ]);
   });
 
+  it("reads legacy numeric references in hidden text and form values", () => {
+    const html = `<p hidden>&#128;5 for O&#x92;Brien</p><input type="hidden" value="&#x99;&#159;">`;
+    const findings = revealHtml(html);
+    expect(ofKind(findings, "hidden")[0]?.value).toBe("€5 for O’Brien");
+    expect(ofKind(findings, "field")[0]?.value).toBe("™Ÿ");
+  });
+
   it("spells out invisible characters and what they carry", () => {
     const html = [
       `<p>zero${ZWSP}width</p>`,
