@@ -80,6 +80,9 @@ const CHARACTER_REFERENCE =
 const ATTRIBUTE_REFERENCE =
   /&(?:#[Xx]([\dA-Fa-f]+);?|#(\d+);?|([A-Za-z][A-Za-z\d]{1,31});|(amp|lt|gt|quot|nbsp|shy|copy|reg|laquo|raquo|middot|deg|times)(?![A-Za-z\d=]))/gu;
 
+/** HTML reads numeric references from 0x80 through 0x9F as Windows-1252, even on UTF-8 pages. */
+const C1_REFERENCES = "€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8DŽ\x8F\x90‘’“”•\u2013\u2014˜™š›œ\x9DžŸ";
+
 /** Named references hidden text uses, plus common ones; any other stays as written. */
 const NAMED_REFERENCES: Readonly<Record<string, string>> = {
   amp: "&",
@@ -225,7 +228,8 @@ function decodeReference(
   if (name !== undefined) {
     return Object.hasOwn(NAMED_REFERENCES, name) ? NAMED_REFERENCES[name]! : reference;
   }
-  const codePoint = Number.parseInt(hex ?? decimal ?? "", hex === undefined ? 10 : 16);
+  const codePoint = hex === undefined ? Number(decimal) : Number.parseInt(hex, 16);
+  if (codePoint >= 0x80 && codePoint <= 0x9f) return C1_REFERENCES.charAt(codePoint - 0x80);
   return isScalarValue(codePoint) ? String.fromCodePoint(codePoint) : reference;
 }
 
