@@ -236,9 +236,8 @@ function decodeReference(
  */
 export function lineStarts(source: string): number[] {
   const starts = [0];
-  for (let index = source.indexOf("\n"); index !== -1; index = source.indexOf("\n", index + 1)) {
-    starts.push(index + 1);
-  }
+  const newline = /\r\n?|\n/g;
+  while (newline.test(source)) starts.push(newline.lastIndex);
   return starts;
 }
 

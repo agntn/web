@@ -1520,6 +1520,15 @@ describe("revealHtml", () => {
     expect(invisible[2]?.reason).toBe('variation selectors carry "key"');
   });
 
+  it("counts a lone CR as a line break and CRLF as just one", () => {
+    const html =
+      "<p>one</p>\r<!--two-->\r\n<span title='three\r&#8203;'>four&#13;&#8203;</span>\n<!--five-->";
+    const findings = revealHtml(html);
+
+    expect(ofKind(findings, "comment").map(({ line }) => line)).toEqual([2, 5]);
+    expect(ofKind(findings, "invisible").map(({ line }) => line)).toEqual([4, 4]);
+  });
+
   it("puts an invisible character on its source line, not the decoded one", () => {
     const html = [
       "<p>&#10;a&ZeroWidthSpace;b</p>",
@@ -2484,14 +2493,14 @@ describe("revealUrl", () => {
       {
         status: 200,
         headers: { "Content-Type": "text/plain" },
-        body: `<!-- not a comment -->\nkey${ZWSP}word`,
+        body: `<!-- not a comment -->\r\r\nkey${ZWSP}word`,
       },
     ]);
 
     const result = await revealUrl(`${base}/notes.txt`, { allowPrivateNetwork: true });
 
     expect(result.findings).toEqual([
-      expect.objectContaining({ kind: "invisible", line: 2, codePoints: ["U+200B"] }),
+      expect.objectContaining({ kind: "invisible", line: 3, codePoints: ["U+200B"] }),
     ]);
   });
 });
