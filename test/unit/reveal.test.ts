@@ -1690,6 +1690,17 @@ describe("revealHtml", () => {
     ]);
   });
 
+  it("ends a comment at --!> without swallowing the next hidden element", () => {
+    const findings = revealHtml(
+      "<!--note--!x>still here--!>visible<p hidden>secret</p><!--tail-->",
+    );
+    expect(ofKind(findings, "comment").map(({ value }) => value)).toEqual([
+      "note--!x>still here",
+      "tail",
+    ]);
+    expect(ofKind(findings, "hidden")[0]?.value).toBe("secret");
+  });
+
   it("reads comments a browser keeps, and markup that breaks off", () => {
     const findings = revealHtml("<!--a--><!-->b<?php echo 1 ?><![CDATA[c]]></><div title='open");
 

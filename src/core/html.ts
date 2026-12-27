@@ -324,10 +324,13 @@ class Tokenizer {
   private comment(): boolean {
     const start = this.position;
     const bodyStart = start + 4;
-    const abrupt = /^-?>/u.exec(this.html.slice(bodyStart, bodyStart + 2));
-    const close = abrupt ? bodyStart : this.html.indexOf("-->", bodyStart);
-    const end = close === -1 ? this.html.length : close;
-    const after = abrupt ? bodyStart + abrupt[0].length : Math.min(this.html.length, end + 3);
+    const abrupt = /-?>/uy;
+    abrupt.lastIndex = bodyStart;
+    const pattern = /--!?>/gu;
+    pattern.lastIndex = bodyStart;
+    const close = abrupt.exec(this.html) ?? pattern.exec(this.html);
+    const end = close?.index ?? this.html.length;
+    const after = end + (close?.[0].length ?? 0);
     this.emit({ kind: "comment", start, text: this.html.slice(bodyStart, end) }, after);
     return true;
   }
