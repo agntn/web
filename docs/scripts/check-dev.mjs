@@ -58,13 +58,12 @@ async function readyURL() {
 }
 
 try {
-  const url = await readyURL();
+  const url = await readyURL().finally(() => clearTimeout(timeout));
   const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   assert.equal(response.status, 200);
   assert.match(await response.text(), /<title>[^<]*@agntn(?:\/|&#x2f;)web/iu);
   console.log(`Docs served at ${url}`);
 } finally {
-  clearTimeout(timeout);
   stop();
   await closed;
 }
