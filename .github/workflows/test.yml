@@ -24,3 +24,5 @@ jobs:
         run: vp run build
       - name: Test
         run: vp test
+      - name: Serve the docs without a host override
+        run: vp -C docs run test:dev
