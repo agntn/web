@@ -1698,6 +1698,24 @@ describe("revealHtml", () => {
     expect(linkedStylesheets(html, { url })).toEqual(["https://example.com/docs/assets/site.css"]);
   });
 
+  it.each(["data:text/plain,x", "JavaScript:void(0)"])(
+    "keeps the page URL when the first base uses %s",
+    (href) => {
+      const url = "https://example.com/docs/page.html";
+      const html = [
+        `<base href="${href}">`,
+        '<base href="other/">',
+        '<script src="app.js"></script>',
+        '<link rel="stylesheet" href="site.css">',
+      ].join("");
+
+      const findings = revealHtml(html, { url });
+      expect(ofKind(findings, "link")[0]?.value).toBe(href.toLowerCase());
+      expect(ofKind(findings, "script")[0]?.value).toBe("https://example.com/docs/app.js");
+      expect(linkedStylesheets(html, { url })).toEqual(["https://example.com/docs/site.css"]);
+    },
+  );
+
   it("resolves links and scripts against the page and its base", () => {
     const html = [
       "<head><base href='https://cdn.example.net/assets/'>",

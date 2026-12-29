@@ -1194,8 +1194,10 @@ class HiddenScanner {
     const href = attribute(tag, "href");
     if (tag.name !== "base" || href === undefined || this.baseFromPage || this.tree !== this.page)
       return;
-    this.base = resolve(href, this.base);
     this.baseFromPage = true;
+    const base = resolve(href, this.pageUrl);
+    if (base.startsWith("data:") || base.startsWith("javascript:")) return;
+    this.base = base;
   }
 
   /**
