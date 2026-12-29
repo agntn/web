@@ -1620,6 +1620,22 @@ describe("revealHtml", () => {
     expect(invisible[0]?.value).toBe("x⟨U+00AD⟩word");
   });
 
+  it("finds a legacy reference even when the next word ends in a semicolon", () => {
+    const findings = revealHtml("<p hidden data-k='a&shyword;'>a&shyword;\nb&shy2;</p>");
+
+    expect(ofKind(findings, "invisible").map(({ line }) => line)).toEqual([1, 2]);
+    expect(ofKind(findings, "hidden")[0]?.value).toBe("a⟨U+00AD⟩word; b⟨U+00AD⟩2;");
+    expect(ofKind(findings, "attribute")[0]?.value).toBe("a&shyword;");
+  });
+
+  it("prefers a complete name to its legacy prefix in text and attributes", () => {
+    const text = "&timesbar; &copysr; &ltimes; &gtrsim; &copycat; &unknown;";
+    const findings = revealHtml(`<p hidden data-k="${text}">${text}</p>`);
+
+    expect(ofKind(findings, "hidden")[0]?.value).toBe("⨱ ℗ ⋉ ≳ ©cat; &unknown;");
+    expect(ofKind(findings, "attribute")[0]?.value).toBe("⨱ ℗ ⋉ ≳ &copycat; &unknown;");
+  });
+
   it("decodes the named aliases of a zero width space", () => {
     const invisible = ofKind(
       revealHtml("<p>a&NegativeMediumSpace;b&NegativeVeryThinSpace;c</p>"),

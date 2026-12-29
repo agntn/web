@@ -73,12 +73,7 @@ const DECLARATIONS: Readonly<Record<string, RegExp>> = {
   "!": /^doctype/iu,
   "?": /^xml(?=\s|\?|$)/iu,
 };
-/** Numeric references need no `;`, as browsers read `key&#8203word`; named ones do. */
-const CHARACTER_REFERENCE =
-  /&(?:#[Xx]([\dA-Fa-f]+);?|#(\d+);?|([A-Za-z][A-Za-z\d]{1,31});|(amp|lt|gt|quot|nbsp|shy|copy|reg|laquo|raquo|middot|deg|times))/gu;
-/** In an attribute, a legacy name followed by a letter, digit or \`=\` stays as written. */
-const ATTRIBUTE_REFERENCE =
-  /&(?:#[Xx]([\dA-Fa-f]+);?|#(\d+);?|([A-Za-z][A-Za-z\d]{1,31});|(amp|lt|gt|quot|nbsp|shy|copy|reg|laquo|raquo|middot|deg|times)(?![A-Za-z\d=]))/gu;
+const LEGACY_NAMES = "amp|lt|gt|quot|nbsp|shy|copy|reg|laquo|raquo|middot|deg|times";
 
 /** HTML reads numeric references from 0x80 through 0x9F as Windows-1252, even on UTF-8 pages. */
 const C1_REFERENCES = "€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8DŽ\x8F\x90‘’“”•\u2013\u2014˜™š›œ\x9DžŸ";
@@ -128,7 +123,42 @@ const NAMED_REFERENCES: Readonly<Record<string, string>> = {
   deg: "\u00B0",
   times: "\u00D7",
   euro: "\u20AC",
+  // These names would otherwise lose their prefix to &copy, &gt, &lt or &times.
+  copysr: "℗",
+  gtcc: "⪧",
+  gtcir: "⩺",
+  gtdot: "⋗",
+  gtlPar: "⦕",
+  gtquest: "⩼",
+  gtrapprox: "⪆",
+  gtrarr: "⥸",
+  gtrdot: "⋗",
+  gtreqless: "⋛",
+  gtreqqless: "⪌",
+  gtrless: "≷",
+  gtrsim: "≳",
+  ltcc: "⪦",
+  ltcir: "⩹",
+  ltdot: "⋖",
+  lthree: "⋋",
+  ltimes: "⋉",
+  ltlarr: "⥶",
+  ltquest: "⩻",
+  ltrPar: "⦖",
+  ltri: "◃",
+  ltrie: "⊴",
+  ltrif: "◂",
+  timesb: "⊠",
+  timesbar: "⨱",
+  timesd: "⨰",
 };
+
+// A made-up name like &shyword; must leave &shy for the legacy match.
+const NAMES = Object.keys(NAMED_REFERENCES).join("|");
+const REFERENCE = String.raw`#[Xx]([\dA-Fa-f]+);?|#(\d+);?|(${NAMES});|(${LEGACY_NAMES})`;
+const CHARACTER_REFERENCE = new RegExp(`&(?:${REFERENCE})`, "gu");
+/** In an attribute, a legacy name followed by a letter, digit or `=` stays as written. */
+const ATTRIBUTE_REFERENCE = new RegExp(`&(?:${REFERENCE}(?![A-Za-z0-9=]))`, "gu");
 
 /**
  * What only the tree knows about where a tag sits. It has seen every token ahead of the one it's
