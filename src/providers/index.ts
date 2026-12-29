@@ -1,6 +1,7 @@
 import type { ProviderEntry } from "../core/registry.ts";
 import { hasCodexCredentials } from "../core/codex-auth.ts";
 import {
+  CERAMIC_MAX_RESULTS,
   FIRECRAWL_MAX_RESULTS,
   JINA_MAX_RESULTS,
   JINA_SEARCH_CATEGORIES,
@@ -41,6 +42,16 @@ export const builtins: readonly ProviderEntry[] = [
       pagination: true,
     },
     load: () => import("./brave.ts").then((m) => m.BraveProvider),
+  },
+  {
+    name: "ceramic",
+    search: {
+      filters: [],
+      contentOptions: [],
+      resultLimit: { default: 10, maximum: CERAMIC_MAX_RESULTS },
+      resultFields: [],
+    },
+    load: () => import("./ceramic.ts").then((m) => m.CeramicProvider),
   },
   {
     name: "context",

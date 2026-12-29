@@ -30,6 +30,7 @@ describe("@agntn/web", () => {
   it("should list all built-in provider names", () => {
     expect(builtinProviders).toEqual([
       "brave",
+      "ceramic",
       "context",
       "exa",
       "firecrawl",

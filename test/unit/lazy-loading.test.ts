@@ -48,6 +48,7 @@ const loaded = vi.hoisted(() => {
 });
 
 vi.mock("../../src/providers/brave.ts", loaded.provider("brave", "BraveProvider"));
+vi.mock("../../src/providers/ceramic.ts", loaded.provider("ceramic", "CeramicProvider"));
 vi.mock("../../src/providers/context.ts", loaded.provider("context", "ContextProvider"));
 vi.mock("../../src/providers/exa.ts", loaded.provider("exa", "ExaProvider"));
 vi.mock("../../src/providers/firecrawl.ts", loaded.provider("firecrawl", "FirecrawlProvider"));

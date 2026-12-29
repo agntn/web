@@ -8,6 +8,7 @@ import {
 const envKeys = [
   "EXA_API_KEY",
   "BRAVE_API_KEY",
+  "CERAMIC_API_KEY",
   "CONTEXT_DEV_API_KEY",
   "FIRECRAWL_API_KEY",
   "JINA_API_KEY",
@@ -152,6 +153,7 @@ describe("resolve", () => {
 
       expect(matrix).toEqual({
         brave: { filters: ["startPublishedDate", "endPublishedDate"] },
+        ceramic: { filters: [] },
         "openai-codex": { filters: [] },
         context: { filters: ["includeDomains", "excludeDomains"] },
         exa: {

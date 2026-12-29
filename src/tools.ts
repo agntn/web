@@ -48,7 +48,7 @@ function defineTools() {
       name: "web_search",
       title: webToolTitle("web_search"),
       description:
-        'Search for one query with Brave, Context.dev, Exa, Firecrawl, Jina, Marginalia, Mojeek, OpenAI Codex, Tavily, TinyFish, SerpAPI, SerpBase or SearXNG. Use provider "all" to search across providers and deduplicate results. Check ignored filters. To continue, pass the token with the same query, provider and options. For several queries use web_search_many.',
+        'Search for one query with Brave, Ceramic, Context.dev, Exa, Firecrawl, Jina, Marginalia, Mojeek, OpenAI Codex, Tavily, TinyFish, SerpAPI, SerpBase or SearXNG. Use provider "all" to search across providers and deduplicate results. Check ignored filters. To continue, pass the token with the same query, provider and options. For several queries use web_search_many.',
       snippet: "Search for one query with web_search, even across several providers.",
       guidelines: [
         "Use web_search when the user explicitly asks for fresh web information, news, references, or links.",
