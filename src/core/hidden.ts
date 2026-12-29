@@ -170,6 +170,7 @@ const VISIBLE_VALUES: Readonly<Record<string, RegExp>> = {
     /^(?:(?:\d+(?:\.\d+)?|\.\d+)(?:px|pt|pc|in|cm|mm|q|rem|vw|vh|vmin|vmax)|medium|(?:x{1,3}-)?(?:small|large))$/iu,
 };
 const FIELD_ELEMENTS = new Set(["input", "select", "textarea", "button"]);
+const BUTTON_TYPES = { button: true, reset: true, submit: true } as const;
 /** Raw text a browser never draws: code, and the fallbacks for frames and plugins. */
 const UNDRAWN_ELEMENTS = new Set(["script", "style", "iframe", "noembed", "noframes", "title"]);
 /** Start tags that close a paragraph regardless of the doctype. */
@@ -1598,7 +1599,7 @@ class HiddenScanner {
   }
 
   /**
-   * A form field in a hidden element, or one of `type=hidden` anywhere.
+   * A field inside a hidden element, or an `<input type=hidden>` anywhere.
    * @param tag - The field's start tag.
    * @param place - Its label and line.
    */
@@ -2086,9 +2087,10 @@ function unlessDefault(paint: Paint | undefined, standard: Paint): Paint | undef
 }
 
 function fieldType(tag: HtmlStartTag): string {
-  const type = attribute(tag, "type")?.trim().toLowerCase();
-  if (type !== undefined && type !== "") return type;
-  return tag.name === "input" ? "text" : "";
+  if (tag.name !== "input" && tag.name !== "button") return "";
+  const type = attribute(tag, "type")?.toLowerCase() ?? "";
+  if (tag.name === "button") return Object.hasOwn(BUTTON_TYPES, type) ? type : "";
+  return type && type === type.trim() ? type : "text";
 }
 
 /**
