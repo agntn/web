@@ -192,6 +192,7 @@ describe.concurrent("web usage paths", () => {
       const { code: exit, loaded, stdout, stderr } = await run(...args);
       expect(exit).toBe(code);
       expect(`${stdout}${stderr}`).toMatch(usage);
+      expect(`${stdout}${stderr}`).not.toMatch(/(?:search|read)[-_]many/u);
       const packages = new Set(loaded.map(packageOf));
       expect(packages).toContain("@agntn/tools");
       expect(packages).not.toContain("@modelcontextprotocol/server");

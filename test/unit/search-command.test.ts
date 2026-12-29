@@ -188,6 +188,17 @@ describe("search command", () => {
     });
   });
 
+  it("keeps duplicate queries in a quoted JSON batch", async () => {
+    mockSearch.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("offline"));
+
+    const { stdout } = await runWeb("search", '["one","one"]', "--provider", "exa", "--json");
+
+    expect(jsonResult(stdout)).toMatchObject([
+      { query: "one", provider: "exa", results: [] },
+      { query: "one", error: "offline" },
+    ]);
+  });
+
   it("runs extra positional queries as one ordered batch", async () => {
     mockSearch
       .mockResolvedValueOnce([{ url: "https://one.example", title: "One", snippet: "First" }])

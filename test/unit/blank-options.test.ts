@@ -10,7 +10,7 @@ import { readBatchDetailed, searchBatch } from "../../src/core/batch.ts";
 import { readUrlDetailed, type ReadUrlOptions } from "../../src/core/read.ts";
 import { searchByImage } from "../../src/core/image.ts";
 import { asSchema } from "ai";
-import { readTool, searchTool } from "../../src/ai.ts";
+import { readManyTool, readTool, searchManyTool, searchTool } from "../../src/ai.ts";
 import { createMcpServer } from "../../src/mcp.ts";
 import { webTools } from "../../src/tools.ts";
 import { InvalidDateFilterError, InvalidSearchContinuationError } from "../../src/core/errors.ts";
@@ -296,22 +296,20 @@ async function run(
 }
 
 describe("blank optional AI SDK arguments", () => {
-  it("batches queries when the continuation and provider arrive blank", async () => {
-    const outcomes = await run(searchTool, {
-      query: ["first", "second"],
+  it("batches queries when the category and provider arrive blank", async () => {
+    const outcomes = await run(searchManyTool, {
+      queries: ["first", "second"],
       provider: "",
-      continuation: "",
       category: "",
     });
 
     expect(outcomes).toHaveLength(2);
   });
 
-  it("reads a batch when the continuation and provider arrive blank", async () => {
-    const outcomes = await run(readTool, {
-      url: ["https://example.com/a", "https://example.com/b"],
+  it("reads a batch when the selector and provider arrive blank", async () => {
+    const outcomes = await run(readManyTool, {
+      urls: ["https://example.com/a", "https://example.com/b"],
       provider: "",
-      continuation: "",
       targetSelector: "",
     });
 

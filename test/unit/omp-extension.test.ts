@@ -117,6 +117,8 @@ describe("OMP extension", () => {
       "web_read",
       "web_reveal",
       "web_providers",
+      "web_search_many",
+      "web_read_many",
     ]);
     for (const tool of tools.values()) {
       expect(tool.approval).toBe("read");
@@ -130,7 +132,7 @@ describe("OMP extension", () => {
     if (!search.renderCall || !search.renderResult) throw new Error("Missing OMP renderers");
 
     const call = search.renderCall(
-      { query: ["first", "second"], provider: "all", maxResults: 8 },
+      { query: "first", provider: "all", maxResults: 8 },
       { expanded: false, isPartial: true, spinnerFrame: 2 },
       theme,
     );
@@ -149,9 +151,58 @@ describe("OMP extension", () => {
       theme,
     );
 
-    expect(renderedText(call)).toBe("⠹ ⌕ Web Search 2 queries all · top 8");
+    expect(renderedText(call)).toBe("⠹ ⌕ Web Search first all · top 8");
     expect(renderedText(result)).toBe("✓ found 14 results · 2 providers · 1 provider error");
     expect(renderedText(result)).not.toContain("Web Search");
+  });
+
+  it.each([
+    {
+      name: "web_search_many",
+      args: { queries: ["first", "second"], provider: "all", maxResults: 8 },
+      row: "⠹ ⌕ Search Queries 2 queries all · top 8",
+      activity: "Searching",
+      summary: "! 1 of 2 queries failed",
+    },
+    {
+      name: "web_read_many",
+      args: { urls: ["https://example.com/a", "https://example.com/b"], format: "markdown" },
+      row: "⠹ ↗ Read Pages 2 pages markdown",
+      activity: "Reading",
+      summary: "! 1 of 2 pages failed",
+    },
+  ])("renders $name with item counts and progress", ({ name, args, row, activity, summary }) => {
+    const tool = requiredTool(captureOmpExtension().tools, name);
+    if (!tool.renderCall || !tool.renderResult) throw new Error("Missing OMP renderers");
+    const options = { expanded: false, isPartial: true, spinnerFrame: 2 };
+    const call = tool.renderCall(args, options, theme);
+    const partial = tool.renderResult({ content: [], details: {} }, options, theme);
+    const result = tool.renderResult(
+      {
+        content: [{ type: "text", text: "界".repeat(80) }],
+        details: { result: [{ provider: "exa" }, { error: "down" }] },
+      },
+      { expanded: true, isPartial: false },
+      theme,
+    );
+
+    expect(renderedText(call)).toBe(row);
+    expect(renderedText(partial)).toBe(`⠹ ${activity}`);
+    expect(renderedText(result).split("\n")[0]).toBe(summary);
+    const narrow = renderedText(result, 24).split("\n");
+    expect(narrow).toHaveLength(2);
+    for (const line of narrow) expect(stringWidth(line)).toBeLessThanOrEqual(24);
+  });
+
+  it("does not claim to have read a page when every URL failed", () => {
+    const tool = requiredTool(captureOmpExtension().tools, "web_read_many");
+    if (!tool.renderResult) throw new Error("Missing OMP result renderer");
+    const result = tool.renderResult(
+      { content: [], details: { result: [{ url: "https://example.com", error: "timeout" }] } },
+      { expanded: false, isPartial: false },
+      theme,
+    );
+    expect(renderedText(result)).toBe("✗ 1 page failed");
   });
 
   it("bounds expanded output and removes terminal control sequences", () => {
@@ -307,19 +358,34 @@ describe("OMP extension", () => {
       false,
     );
     expect(Value.Check(searchSchema, { query: "valid", maxResults: 5.5 })).toBe(false);
-    expect(Value.Check(searchSchema, { query: Array.from({ length: 11 }, () => "query") })).toBe(
-      false,
-    );
+    expect(Value.Check(searchSchema, { query: ["first", "second"] })).toBe(false);
+    const { tools } = captureOmpExtension();
+    for (const [name, key, value] of [
+      ["web_search_many", "queries", "first"],
+      ["web_read_many", "urls", "https://example.com"],
+    ] as const) {
+      const tool = requiredTool(tools, name);
+      const schema = tool.parameters as unknown as TSchema;
+      expect(Value.Check(schema, { [key]: [value] })).toBe(true);
+      expect(Value.Check(schema, { [key]: value })).toBe(false);
+      expect(Value.Check(schema, { [key]: [] })).toBe(false);
+      expect(Value.Check(schema, { [key]: Array.from({ length: 11 }, () => value) })).toBe(false);
+      const withToken = { [key]: [value], continuation: "opaque-token" };
+      expect(Value.Check(schema, withToken)).toBe(false);
+      await expect(
+        tool.execute("call-many", withToken, undefined, undefined, {} as never),
+      ).rejects.toThrow("Invalid arguments");
+    }
 
     await expect(
       search.execute(
         "call-search",
-        { query: ["first", "second"], continuation: "opaque-token" },
+        { query: ["first", "second"] },
         undefined,
         undefined,
         {} as never,
       ),
-    ).rejects.toThrow("continuation is only supported for a single query");
+    ).rejects.toThrow("Invalid arguments at /query");
 
     await expect(
       read.execute(
@@ -375,11 +441,16 @@ describe("OMP extension", () => {
       [search, { query: "test", provider: providerName }],
       [image, { url: "https://example.com/image.jpg", provider: providerName }],
       [read, { url: "https://example.com", provider: providerName }],
+      [requiredTool(tools, "web_search_many"), { queries: ["test"], provider: providerName }],
+      [
+        requiredTool(tools, "web_read_many"),
+        { urls: ["https://example.com"], provider: providerName },
+      ],
     ] as const) {
       await tool.execute("signal-call", params, signal, undefined, {} as never);
     }
 
-    expect(receivedSignals).toEqual([signal, signal, signal]);
+    expect(receivedSignals).toEqual([signal, signal, signal, signal, signal]);
   });
 
   it("gives up after timeoutSeconds through web_search and web_read", async () => {
@@ -718,9 +789,10 @@ describe("OMP extension", () => {
       undefined,
       {} as never,
     );
-    const batch = await search.execute(
+    const searchMany = requiredTool(captureOmpExtension().tools, "web_search_many");
+    const batch = await searchMany.execute(
       "search-call",
-      { query: ["test query"], provider: "all" },
+      { queries: ["test query"], provider: "all" },
       undefined,
       undefined,
       {} as never,
@@ -735,6 +807,9 @@ describe("OMP extension", () => {
     expect(batch.details).toMatchObject({
       result: [{ results: [{ provider: "exa", evidence: [brave] }] }],
     });
+    if (!searchMany.renderResult) throw new Error("Missing OMP result renderer");
+    const rendered = searchMany.renderResult(batch, { expanded: false, isPartial: false }, theme);
+    expect(renderedText(rendered)).toBe("✓ 1 query");
     for (const result of [single, batch]) {
       expect(text(result)).toMatch(/Providers: exa, brave[\s\S]*Evidence:\n1\. Brave result/u);
     }
@@ -852,34 +927,22 @@ describe("OMP extension", () => {
     customProviderCleanups.push(register(BlankProvider));
     const { tools } = captureOmpExtension();
 
-    const search = await requiredTool(tools, "web_search").execute(
-      "blank-search",
-      {
-        query: ["first", "second"],
-        provider: providerName,
-        continuation: "",
-        category: "",
-        startPublishedDate: "",
-      },
-      undefined,
-      undefined,
-      {} as never,
-    );
-    const read = await requiredTool(tools, "web_read").execute(
-      "blank-read",
-      {
-        url: ["https://example.com/a", "https://example.com/b"],
-        provider: providerName,
-        continuation: "",
-        format: "",
-        targetSelector: "",
-      },
-      undefined,
-      undefined,
-      {} as never,
-    );
+    const searchOptions = { provider: providerName, category: "", startPublishedDate: "" };
+    const readOptions = { provider: providerName, format: "", targetSelector: "" };
+    const urls = ["https://example.com/a", "https://example.com/b"];
+    const run = (name: string, args: Readonly<Record<string, unknown>>) =>
+      requiredTool(tools, name).execute("blank-call", args, undefined, undefined, {} as never);
+    const search = await run("web_search", { ...searchOptions, query: "first", continuation: "" });
+    const read = await run("web_read", { ...readOptions, url: urls[0], continuation: "" });
+    const searches = await run("web_search_many", {
+      ...searchOptions,
+      queries: ["first", "second"],
+    });
+    const reads = await run("web_read_many", { ...readOptions, urls });
 
-    expect(search.details).toMatchObject({ result: [{}, {}] });
-    expect(read.details).toMatchObject({ result: [{}, {}] });
+    expect(search.details).toMatchObject({ result: { provider: providerName } });
+    expect(read.details).toMatchObject({ result: { provider: providerName } });
+    expect(searches.details).toMatchObject({ result: [{ query: "first" }, { query: "second" }] });
+    expect(reads.details).toMatchObject({ result: urls.map((url) => ({ url })) });
   });
 });

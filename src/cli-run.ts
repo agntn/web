@@ -6,8 +6,7 @@ import { webCommands, webTools } from "./tools.ts";
 import { version } from "./version.ts";
 
 /**
- * Runs one `web` command line: a command per tool, with `search` and `read` taking several words
- * as a batch, and a first word that names no command, or a search flag, searched for.
+ * `search` and `read` already take lists on the command line.
  * @param argv - The words after `web`.
  * @returns {Promise<void>} Once the command has written its answer and set the exit code.
  */
@@ -17,7 +16,7 @@ export async function runWebCli(argv: readonly string[]): Promise<void> {
       name: "web",
       version,
       description: "Unified web search and read provider for agents and CLI",
-      tools: webTools(),
+      tools: webTools().filter((tool) => !tool.name.endsWith("_many")),
       commands: webCommands(),
       fallback: "search",
       mcp: serverInfo,

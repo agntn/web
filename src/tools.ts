@@ -1,5 +1,6 @@
 import { defineTool, type ToolDefinition } from "@agntn/tools";
 
+import { MAX_BATCH_ITEMS } from "./core/limits.ts";
 import { webToolTitle } from "./tool-titles.ts";
 import { webInputSchemas, webOutputSchemas } from "./tool-schemas.ts";
 
@@ -20,8 +21,8 @@ let tools: ReturnType<typeof defineTools> | undefined;
 let commands: readonly ToolDefinition[] | undefined;
 
 /**
- * The web tools every surface gets: MCP, Pi, OMP, the AI SDK and the CLI.
- * @returns {readonly ToolDefinition[]} Every tool from search to providers, built once.
+ * MCP, Pi, OMP and the AI SDK share this list.
+ * @returns {readonly ToolDefinition[]} The tools in registration order.
  */
 export function webTools(): ReturnType<typeof defineTools> {
   tools ??= defineTools();
@@ -47,9 +48,8 @@ function defineTools() {
       name: "web_search",
       title: webToolTitle("web_search"),
       description:
-        'Search the web using multiple search engines (Brave, Context.dev, Exa, Firecrawl, Jina, Marginalia, Mojeek, OpenAI Codex, Tavily, TinyFish, SerpAPI, SerpBase, SearXNG). Pass one query or a batch of queries; each batch item returns its own results or error. Use provider "all" to query all available providers in parallel and get deduplicated results. Responses report filters the selected provider ignored. Single searches may continue with an opaque token bound to its provider.',
-      snippet:
-        "Search the web with web_search. Pass a query array for independent batch results, or use provider=all to query every configured provider in parallel.",
+        'Search for one query with Brave, Context.dev, Exa, Firecrawl, Jina, Marginalia, Mojeek, OpenAI Codex, Tavily, TinyFish, SerpAPI, SerpBase or SearXNG. Use provider "all" to search across providers and deduplicate results. Check ignored filters. To continue, pass the token with the same query, provider and options. For several queries use web_search_many.',
+      snippet: "Search for one query with web_search, even across several providers.",
       guidelines: [
         "Use web_search when the user explicitly asks for fresh web information, news, references, or links.",
         "Prefer a single provider when the user names one; use provider=all when freshness or coverage matters and at least two providers are configured.",
@@ -64,7 +64,7 @@ function defineTools() {
       output: output.search,
       cli: { positional: ["query"] },
       execute: async (args, { signal, host }) =>
-        (await loadOperations()).search(args, signal, host),
+        (await loadOperations()).search(args, "single", signal, host),
     }),
     defineTool({
       name: "web_image_search",
@@ -90,9 +90,8 @@ function defineTools() {
       name: "web_read",
       title: webToolTitle("web_read"),
       description:
-        "Read one URL or a batch of URLs into normalized content using Jina, Context.dev, Firecrawl, TinyFish, Tavily, or Exa. Automatic reads report every provider attempt and failure after fallback.",
-      snippet:
-        "Read one URL with web_read, or pass a URL array when several pages are needed independently.",
+        "Read one URL with Jina, Context.dev, Firecrawl, TinyFish, Tavily or Exa. Automatic reads report each provider attempt and failure. For several URLs use web_read_many.",
+      snippet: "Read a page or continue a truncated read with web_read.",
       guidelines: [
         "Use web_read after search when the user needs the contents of a specific URL.",
         "Use web_search for query-to-URL search; use web_read for URL-to-content reading.",
@@ -101,7 +100,7 @@ function defineTools() {
       input: input.read,
       output: output.read,
       cli: { positional: ["url"] },
-      execute: async (args, { signal }) => (await loadOperations()).read(args, signal),
+      execute: async (args, { signal }) => (await loadOperations()).read(args, "single", signal),
     }),
     defineTool({
       name: "web_reveal",
@@ -139,6 +138,27 @@ function defineTools() {
       output: output.providers,
       execute: async (_args, { signal, host }) => (await loadOperations()).providers(signal, host),
     }),
+    defineTool({
+      name: "web_search_many",
+      title: webToolTitle("web_search_many"),
+      description: `Run up to ${MAX_BATCH_ITEMS} searches with the same options. Each query gets its own results or error, in input order. Continue one query at a time with web_search.`,
+      snippet: "Run independent searches together with web_search_many.",
+      ...reading,
+      input: input.searchMany,
+      output: output.searchMany,
+      execute: async (args, { signal, host }) =>
+        (await loadOperations()).search(args, "many", signal, host),
+    }),
+    defineTool({
+      name: "web_read_many",
+      title: webToolTitle("web_read_many"),
+      description: `Read up to ${MAX_BATCH_ITEMS} URLs with the same options. Each URL gets its own page or error, in input order. Continue a truncated page with web_read.`,
+      snippet: "Read several pages together with web_read_many.",
+      ...reading,
+      input: input.readMany,
+      output: output.readMany,
+      execute: async (args, { signal }) => (await loadOperations()).read(args, "many", signal),
+    }),
   ] as const;
 }
 
@@ -153,11 +173,7 @@ function defineCommands(): ToolDefinition[] {
       ...reading,
       input: input.searchCommand,
       cli: { rest: "queries", plain: ["queries"] },
-      execute: async ({ queries, ...args }, { signal }) =>
-        (await loadOperations()).search(
-          { ...args, query: queries.length === 1 ? queries[0] : queries },
-          signal,
-        ),
+      execute: async (args, { signal }) => (await loadOperations()).search(args, "cli", signal),
     }),
     defineTool({
       name: "web_read",
@@ -167,18 +183,10 @@ function defineCommands(): ToolDefinition[] {
       ...reading,
       input: input.readCommand,
       cli: { rest: "urls", plain: ["urls"] },
-      async execute({ urls, cache, ...args }, { signal }) {
+      async execute({ cache, ...args }, { signal }) {
         const answer = await (
           await loadOperations()
-        ).read(
-          {
-            ...args,
-            url: urls.length === 1 ? urls[0] : urls,
-            noCache: cache === false || undefined,
-          },
-          signal,
-          false,
-        );
+        ).read({ ...args, noCache: cache === false || undefined }, "cli", signal);
         const result = answer.details.result;
         if (
           Array.isArray(result) &&

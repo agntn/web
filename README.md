@@ -169,7 +169,11 @@ omp install @agntn/web
 }
 ```
 
-`web_search`, `web_image_search`, `web_read`, `web_reveal` and `web_providers`, one definition each, the same set on the AI SDK (`@agntn/web/ai`), MCP, Pi, OMP and the CLI. Reads stop at 20 000 characters unless the model asks for more, and the page's link list and the favicon URLs on search results stay out unless it asks for those too, so nobody stuffs a whole site into a context window by accident. Pi also gets `/web` and `/web-providers`. Schemas and envelopes for each host: [Agents guide](https://web.agntn.dev/guide/agents).
+The AI SDK (`@agntn/web/ai`), MCP, Pi and OMP get `web_search`, `web_image_search`, `web_read`, `web_reveal` and `web_providers`. Got a list? Use `web_search_many` with `queries` or `web_read_many` with `urls`.
+
+Reads stop at 20 000 characters unless the model asks for more. Link lists and favicons stay out by default too. Nobody needs a context window full of icon addresses.
+
+Pi also gets `/web` and `/web-providers`. Schemas and envelopes for each host: [Agents guide](https://web.agntn.dev/guide/agents).
 
 ## 🚫 What this does not do
 

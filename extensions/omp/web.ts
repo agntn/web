@@ -61,7 +61,7 @@ export default async function webOmpExtension(pi: ExtensionAPI): Promise<void> {
   registerOmpTools(pi, tools, {
     Text: pi.pi.Text,
     renderers: Object.fromEntries(
-      tools.map((tool) => [tool.name, statusRenderers(tool.name as WebToolName, tui)]),
+      tools.map((tool) => [tool.name, statusRenderers(tool.name, tui)]),
     ),
   });
 }

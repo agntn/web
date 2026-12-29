@@ -14,7 +14,15 @@ const { title, description, headline } = defineProps<{
 const { name: siteName } = useSiteConfig();
 
 /** The agent tools, the same on MCP, the AI SDK, Pi and OMP. */
-const TOOLS = ["web_search", "web_image_search", "web_read", "web_reveal", "web_providers"];
+const TOOLS = [
+  "web_search",
+  "web_image_search",
+  "web_read",
+  "web_reveal",
+  "web_providers",
+  "web_search_many",
+  "web_read_many",
+];
 
 const LINE = "#262c35";
 const CORNER = "#5b636d";
@@ -125,7 +133,7 @@ const CORNER = "#5b636d";
           <p
             v-for="tool in TOOLS"
             :key="tool"
-            class="m-0 mr-[10px] px-[8px] py-[3px] text-[14px]"
+            class="m-0 mr-[6px] px-[6px] py-[3px] text-[14px]"
             :style="{ fontFamily: 'Fira Code', color: '#a5b0bc', border: `1px solid ${LINE}`, whiteSpace: 'nowrap' }"
           >
             {{ tool }}

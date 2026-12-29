@@ -239,6 +239,7 @@ function callIcon(
 /** Tools that take one URL, and what their call row says before the URL arrives. */
 const URL_SUBJECTS: Readonly<Partial<Record<WebToolName, string>>> = {
   web_image_search: "Image",
+  web_read: "Page",
   web_reveal: "Page",
 };
 
@@ -251,17 +252,22 @@ const REVEAL_SUMMARY: readonly (readonly [string, string, string])[] = [
   ["invisible", "invisible run", "invisible runs"],
 ];
 
+function operation(name: WebToolName): WebToolName {
+  if (name === "web_search_many") return "web_search";
+  if (name === "web_read_many") return "web_read";
+  return name;
+}
+
+function batchCount(count: number | undefined, label: "queries" | "pages"): string {
+  if (count === undefined) return "";
+  if (count === 1) return label === "queries" ? "1 query" : "1 page";
+  return `${count} ${label}`;
+}
+
 function inputSubject(name: WebToolName, record: Readonly<Record<string, unknown>>): string {
-  if (name === "web_search") {
-    const query = record.query;
-    return Array.isArray(query)
-      ? `${query.length} queries`
-      : sanitizeTerminalText(query ?? "Search", FIELD_WIDTH);
-  }
-  if (name === "web_read") {
-    const url = record.url;
-    return Array.isArray(url) ? `${url.length} pages` : sanitizeTerminalText(url ?? "Page");
-  }
+  if (name === "web_search_many") return batchCount(listLength(record, "queries"), "queries");
+  if (name === "web_read_many") return batchCount(listLength(record, "urls"), "pages");
+  if (name === "web_search") return sanitizeTerminalText(record.query ?? "Search");
   const urlSubject = URL_SUBJECTS[name];
   if (urlSubject !== undefined) return sanitizeTerminalText(record.url ?? urlSubject);
   return "Provider registry";
@@ -331,7 +337,7 @@ export function renderWebToolCall(
   if (prefixWidth >= width) return paint(theme, icon.color, clip(prefixText, width));
 
   const subject = inputSubject(name, record);
-  const meta = inputMeta(name, record);
+  const meta = inputMeta(operation(name), record);
   const tail = clip([subject, meta.join(" · ")].filter(Boolean).join(" "), width - prefixWidth - 1);
   const prefix = [
     paint(theme, icon.color, icon.glyph),
@@ -454,15 +460,6 @@ function toolData(details: unknown): unknown {
   return isRecord(details) && only.length === 1 && only[0] === "result" ? details.result : details;
 }
 
-function failedItems(items: readonly unknown[]): number {
-  return items.filter((item) => isRecord(item) && typeof item.error === "string").length;
-}
-
-function batchMeta(items: readonly unknown[], label: string): string[] {
-  const failed = failedItems(items);
-  return [`${items.length} ${label}`, ...(failed > 0 ? [`${failed} failed`] : [])];
-}
-
 function successfulProvidersMeta(details: Readonly<Record<string, unknown>>): string | undefined {
   const count = listLength(details, "successfulProviders");
   if (count === undefined) return undefined;
@@ -477,13 +474,6 @@ function scalarSearchMeta(details: Readonly<Record<string, unknown>>): string[] 
   if (provider) meta.push(sanitizeTerminalText(provider, META_WIDTH));
   if (errors > 0) meta.push(`${errors} provider error${errors === 1 ? "" : "s"}`);
   return meta;
-}
-
-function searchMeta(details: unknown): string[] {
-  if (Array.isArray(details)) return batchMeta(details, "queries");
-  if (!isRecord(details)) return [];
-  const outcomes = details.mode === "batch" ? details.outcomes : undefined;
-  return Array.isArray(outcomes) ? batchMeta(outcomes, "queries") : scalarSearchMeta(details);
 }
 
 function imageMeta(details: unknown): string[] {
@@ -513,13 +503,6 @@ function scalarReadMeta(details: Readonly<Record<string, unknown>>): string[] {
 
 function readTruncationMeta(result: Readonly<Record<string, unknown>> | undefined): string[] {
   return result?.truncated === true ? ["truncated"] : [];
-}
-
-function readMeta(details: unknown): string[] {
-  if (Array.isArray(details)) return batchMeta(details, "pages");
-  if (!isRecord(details)) return [];
-  const outcomes = details.mode === "batch" ? details.outcomes : undefined;
-  return Array.isArray(outcomes) ? batchMeta(outcomes, "pages") : scalarReadMeta(details);
 }
 
 /**
@@ -556,9 +539,9 @@ function providersMeta(details: unknown): string[] {
 }
 
 function resultMeta(name: WebToolName, details: unknown): string[] {
-  if (name === "web_search") return searchMeta(details).slice(0, 4);
+  if (name === "web_search") return isRecord(details) ? scalarSearchMeta(details) : [];
   if (name === "web_image_search") return imageMeta(details).slice(0, 4);
-  if (name === "web_read") return readMeta(details).slice(0, 4);
+  if (name === "web_read") return isRecord(details) ? scalarReadMeta(details) : [];
   if (name === "web_reveal") return revealMeta(details).slice(0, 4);
   return providersMeta(details).slice(0, 4);
 }
@@ -634,12 +617,36 @@ function renderPartial(
   return `${paint(theme, icon.color, icon.glyph)} ${paint(theme, "dim", activity)}`;
 }
 
-function renderSummary(
-  name: WebToolName,
-  meta: readonly string[],
+function renderBatchSummary(
+  items: readonly unknown[],
+  label: "queries" | "pages",
   options: Readonly<RenderOptions>,
   theme: Readonly<StatusTheme>,
 ): string {
+  let failed = 0;
+  for (const item of items) {
+    if (isRecord(item) && typeof item.error === "string") failed++;
+  }
+  const count = batchCount(items.length, label);
+  const width = viewportWidth(options);
+  if (failed === 0) return paint(theme, "success", clip(`✓ ${count}`, width));
+  if (failed === items.length) return renderFailure(`${count} failed`, options, theme);
+  return paint(theme, "accent", clip(`! ${failed} of ${count} failed`, width));
+}
+
+function renderSummary(
+  name: WebToolName,
+  details: unknown,
+  options: Readonly<RenderOptions>,
+  theme: Readonly<StatusTheme>,
+): string {
+  if (name === "web_search" || name === "web_read") {
+    const items = isRecord(details) && details.mode === "batch" ? details.outcomes : details;
+    if (Array.isArray(items)) {
+      return renderBatchSummary(items, name === "web_search" ? "queries" : "pages", options, theme);
+    }
+  }
+  const meta = resultMeta(name, details);
   const verb = resultVerb(name);
   const prefixText = `✓ ${verb}`;
   const width = viewportWidth(options);
@@ -668,14 +675,14 @@ export function renderWebToolResult(
   if (isError || result.isError === true) {
     return renderFailure(resultText(result), options, theme);
   }
-  if (options.isPartial === true) return renderPartial(name, options, theme);
+  const kind = operation(name);
+  if (options.isPartial === true) return renderPartial(kind, options, theme);
   const text = resultText(result);
   const details = toolData(result.details);
-  const meta = resultMeta(name, details);
-  const header = renderSummary(name, meta, options, theme);
+  const header = renderSummary(kind, details, options, theme);
   const body =
     options.expanded === true && text
-      ? previewBody(previewText(name, details, text), theme, viewportWidth(options))
+      ? previewBody(previewText(kind, details, text), theme, viewportWidth(options))
       : [];
   return body.length > 0 ? [header, ...body].join("\n") : header;
 }
