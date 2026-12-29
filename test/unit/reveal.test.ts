@@ -112,6 +112,34 @@ describe("revealHtml", () => {
     expect(JSON.stringify(findings)).not.toMatch(/archive\.org|wayback|wombat/iu);
   });
 
+  it("only hides an input with an exact, case-insensitive hidden type", () => {
+    const html = [
+      "<textarea type=hidden>visible</textarea>",
+      "<button type=hidden>visible</button>",
+      "<select type=hidden><option>visible</option></select>",
+      '<input type=" hidden " value=visible>',
+      "<input type=HiDdEn value=secret>",
+    ].join("");
+    expect(ofKind(revealHtml(html), "field")).toEqual([
+      { kind: "field", line: 1, element: "input", reason: "type=hidden", value: "secret" },
+    ]);
+  });
+
+  it("keeps the hiding reason separate from the button type", () => {
+    const html = "<div hidden><button type=hidden>x</button><button type=reset>y</button></div>";
+    expect(ofKind(revealHtml(html), "field").map((field) => field.reason)).toEqual([
+      "inside hidden div at line 1",
+      "type=reset, inside hidden div at line 1",
+    ]);
+  });
+
+  it("still sees CSS hiding an element with an unrelated type attribute", () => {
+    const html = '<div type=hidden style="display:none">missing</div>';
+    expect(ofKind(revealHtml(html), "hidden")).toMatchObject([
+      { element: "div", reason: "display: none", value: "missing" },
+    ]);
+  });
+
   it.each([
     ["", undefined],
     ["\r\nA&amp;B\rC", "A&B\nC"],
