@@ -923,6 +923,7 @@ class HiddenScanner {
   private readonly lightText = new WeakMap<OpenElement, HiddenText>();
   /** What the opening element inherits from: its parent, or the slot a light child lands in. */
   private from: OpenElement | undefined;
+  private readonly pageUrl: string | undefined;
   private base: string | undefined;
   private baseFromPage = false;
   private pending: Pending | undefined;
@@ -948,6 +949,7 @@ class HiddenScanner {
   ) {
     this.lines = lineStarts(html);
     this.html = html;
+    this.pageUrl = url;
     this.base = url;
     this.sheets = sheets;
     this.nesting = this.prepare();
@@ -1577,7 +1579,7 @@ class HiddenScanner {
     else if (foreign) return;
     else if (tag.name === "meta") finding = metaFinding(tag, place.line);
     else if (tag.name === "link" || tag.name === "base")
-      finding = linkFinding(tag, place.line, this.base);
+      finding = linkFinding(tag, place.line, tag.name === "base" ? this.pageUrl : this.base);
     if (finding !== undefined) this.findings.push(finding);
   }
 
