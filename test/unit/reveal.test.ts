@@ -113,6 +113,18 @@ describe("revealHtml", () => {
   });
 
   it.each([
+    ["", undefined],
+    ["\r\nA&amp;B\rC", "A&B\nC"],
+    ["\n\nX ", "\nX "],
+    ["&#10;Y", "Y"],
+    ["&#13;Z", "\nZ"],
+    ["Q&#13;&#10;W", "Q\nW"],
+  ])("reads a hidden textarea from its content %j", (content, expected) => {
+    const html = `<div hidden><textarea value="phantom">${content}</textarea></div>`;
+    expect(ofKind(revealHtml(html), "field").map((field) => field.value)).toEqual([expected]);
+  });
+
+  it.each([
     ["hidden attribute", "<p hidden>x</p>", "hidden attribute"],
     [
       "display none in a style rule",

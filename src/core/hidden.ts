@@ -1512,8 +1512,7 @@ class HiddenScanner {
     if (pending === undefined && !UNDRAWN_ELEMENTS.has(top.name)) return false;
     const text = childText(token, top.foreign);
     this.characters(text, line, top.label, text === token.text ? {} : { written: token.text });
-    if (pending !== undefined)
-      pending.text += top.name === "textarea" ? decodeCharacterReferences(text) : text;
+    if (pending !== undefined) pending.text += text;
     return true;
   }
 
@@ -1530,7 +1529,13 @@ class HiddenScanner {
     this.pending = undefined;
     const { finding, text } = pending;
     if (finding.kind === "field") {
-      this.findings.push(text === "" ? finding : { ...finding, value: valueOf(text) });
+      // HTML skips one leading LF. A CR from &#13; becomes an LF only after that.
+      const decoded = decodeCharacterReferences(text.replaceAll(/\r\n?/gu, "\n"));
+      const value = (decoded.startsWith("\n") ? decoded.slice(1) : decoded).replaceAll(
+        /\r\n?/gu,
+        "\n",
+      );
+      this.findings.push(value === "" ? finding : { ...finding, value: valueOf(value) });
       return;
     }
     const code = text.trim();
@@ -2098,7 +2103,7 @@ function fieldFinding(
   reasons: readonly (string | undefined)[],
 ): HiddenFinding {
   const name = attribute(tag, "name");
-  const value = attribute(tag, "value");
+  const value = tag.name === "textarea" ? undefined : attribute(tag, "value");
   const reason = reasons
     .filter((part): part is string => part !== undefined && part !== "")
     .map((part, index) => (index === 0 && !part.startsWith("inside") ? `type=${part}` : part))
