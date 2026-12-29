@@ -27,6 +27,7 @@ import {
 
 const searchProviders = [
   "brave",
+  "ceramic",
   "context",
   "exa",
   "firecrawl",
@@ -111,6 +112,7 @@ function jinaResponse(url: string): unknown {
 }
 
 function postResponse(url: string): unknown {
+  if (url.includes("api.ceramic.ai")) return { result: { results: [] } };
   if (url.includes("api.context.dev")) return { results: [] };
   if (url.includes("api.exa.ai")) return { requestId: "request", results: [] };
   if (url.includes("api.firecrawl.dev/v2/search")) {

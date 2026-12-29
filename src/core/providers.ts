@@ -1,5 +1,6 @@
 export const builtinProviders = [
   "brave",
+  "ceramic",
   "context",
   "exa",
   "firecrawl",
@@ -31,6 +32,7 @@ export const imageSearchProviderNames = ["serpapi"] as const;
 
 const providerApiKeyEnvVars = {
   brave: "BRAVE_API_KEY",
+  ceramic: "CERAMIC_API_KEY",
   context: "CONTEXT_DEV_API_KEY",
   exa: "EXA_API_KEY",
   firecrawl: "FIRECRAWL_API_KEY",
@@ -57,6 +59,7 @@ export const providerDetectionOrder = [
   "serpbase",
   "mojeek",
   "marginalia",
+  "ceramic",
   "openai-codex",
 ] as const satisfies readonly WebSearchProviderName[];
 
@@ -73,6 +76,7 @@ function isBuiltinProviderName(name: string): name is WebSearchProviderName {
  * Result caps and category lists a built-in adapter clamps to. The manifest advertises the same
  * values, and both read them here so neither side has a copy to drift.
  */
+export const CERAMIC_MAX_RESULTS = 20;
 export const FIRECRAWL_MAX_RESULTS = 100;
 export const JINA_MAX_RESULTS = 20;
 export const JINA_SEARCH_CATEGORIES = ["web", "images", "news"] as const;

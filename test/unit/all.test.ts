@@ -130,6 +130,7 @@ describe("searchAll", () => {
     delete process.env.CONTEXT_DEV_API_KEY;
     delete process.env.FIRECRAWL_API_KEY;
     delete process.env.JINA_API_KEY;
+    delete process.env.CERAMIC_API_KEY;
     delete process.env.MOJEEK_API_KEY;
     vi.stubEnv("OPENAI_CODEX_ACCESS_TOKEN", "");
     vi.stubEnv("OPENAI_CODEX_ACCOUNT_ID", "");
@@ -561,6 +562,7 @@ describe("searchAllDetailed", () => {
     delete process.env.CONTEXT_DEV_API_KEY;
     delete process.env.FIRECRAWL_API_KEY;
     delete process.env.JINA_API_KEY;
+    delete process.env.CERAMIC_API_KEY;
     delete process.env.MOJEEK_API_KEY;
     vi.stubEnv("OPENAI_CODEX_ACCESS_TOKEN", "");
     vi.stubEnv("OPENAI_CODEX_ACCOUNT_ID", "");

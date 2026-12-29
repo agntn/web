@@ -56,6 +56,28 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     to: "/providers/brave",
   },
   {
+    key: "ceramic",
+    label: "Ceramic",
+    icon: "i-lucide-layers",
+    envVar: "CERAMIC_API_KEY",
+    auth: "Bearer token",
+    host: "api.ceramic.ai",
+    freeTier: "1,000 free queries",
+    search: true,
+    searchImage: false,
+    read: false,
+    filters: [],
+    categories: [],
+    contentOptions: [],
+    pagination: false,
+    resultLimit: "10, up to 20",
+    resultFields: [],
+    readFormats: [],
+    readOptions: [],
+    about: "Keyword search with up to 50 words per query. Even a long description is a snippet.",
+    to: "/providers/ceramic",
+  },
+  {
     key: "context",
     label: "Context.dev",
     icon: "i-lucide-book-text",
@@ -350,7 +372,7 @@ export function providerIcon(key: string): string {
 /** Named in the landing hero, the SEO description and the OG image, in this order; the rest is counted. */
 export const HEADLINE_PROVIDERS = ["brave", "exa", "tavily", "firecrawl", "jina", "searxng"].map(providerLabel);
 
-/** How many providers the headline leaves out, the "seven more" after the names. */
+/** How many providers the headline leaves out. */
 export const UNNAMED_PROVIDER_COUNT = PROVIDERS.length - HEADLINE_PROVIDERS.length;
 
 export const SEARCH_PROVIDERS = PROVIDERS.filter((provider) => provider.search);

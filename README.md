@@ -5,17 +5,17 @@
 [![license](https://npmx.dev/api/registry/badge/license/@agntn/web)](https://npmx.dev/package/@agntn/web)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/agntn/web)
 
-🔎 Thirteen search APIs, one `{ url, title, snippet }`. You ask Exa, Brave or your own SearXNG the same way, you read the page behind a hit the same way, and nobody has to remember whose key goes in which header.
+🔎 Fourteen search APIs, one `{ url, title, snippet }`. You ask Exa, Brave or your own SearXNG the same way, you read the page behind a hit the same way, and nobody has to remember whose key goes in which header.
 
 ## Why?
 
-Every search API sells the same thing, ten links with a title and a snippet, and every one of them takes the order differently. Exa wants a POST with `x-api-key`, Brave a GET with `X-Subscription-Token`, Tavily puts the key inside the JSON body, why not. Wire three of those into an agent and you have three clients, three response shapes and three ideas of what a date looks like. So this is one class shape in front of thirteen of them, search, read and reverse image search, same objects out no matter who answered.
+Every search API sells the same thing, ten links with a title and a snippet, and every one of them takes the order differently. Exa wants a POST with `x-api-key`, Brave a GET with `X-Subscription-Token`, Tavily puts the key inside the JSON body, why not. Wire three of those into an agent and you have three clients, three response shapes and three ideas of what a date looks like. So this is one class shape in front of fourteen of them, search, read and reverse image search, same objects out no matter who answered.
 
 Docs and a live explorer: [web.agntn.dev](https://web.agntn.dev).
 
 ## ✨ Features
 
-- 🧩 **Thirteen backends, one contract.** Brave, Context.dev, Exa, Firecrawl, Jina, Marginalia, Mojeek, OpenAI Codex, SearXNG, SerpAPI, SerpBase, Tavily and TinyFish, and from your side the difference is a string.
+- 🧩 **Fourteen backends, one contract.** Brave, Ceramic, Context.dev, Exa, Firecrawl, Jina, Marginalia, Mojeek, OpenAI Codex, SearXNG, SerpAPI, SerpBase, Tavily and TinyFish, and from your side the difference is a string.
 - 🔎 **Search, read, reverse image.** Query to results, URL to Markdown, image URL to the pages it shows up on. Three calls, not three packages.
 - 🕵️ **What the page hides.** Comments, hidden form fields, invisible characters, white text on white. `web reveal` lists them by line, straight from the HTML.
 - 🌐 **`all` means all.** One query goes to every provider you have a key for, comes back deduplicated by URL with the UTM junk stripped, and each hit says which providers agreed on it.
@@ -60,7 +60,7 @@ How many r are in strawberry? | AI Roundtable by Opper
 
 Three. All four models agreed, good for them ;)
 
-No subcommand, no flags. Anything that isn't `search`, `read`, `search-image`, `reveal`, `providers` or `mcp` is a query. Which provider answered? The first one with a key in your env, checked in this order: Exa, Brave, Context.dev, Firecrawl, Jina, Tavily, TinyFish, SerpAPI, SerpBase, Mojeek, Marginalia, then a saved Codex login, then a SearXNG on `localhost:8080`. No key anywhere means search has nobody to call and says so. `--provider brave` if you'd rather pick.
+No subcommand, no flags. Anything that isn't `search`, `read`, `search-image`, `reveal`, `providers` or `mcp` is a query. Which provider answered? The first one with a key in your env, checked in this order: Exa, Brave, Context.dev, Firecrawl, Jina, Tavily, TinyFish, SerpAPI, SerpBase, Mojeek, Marginalia, Ceramic, then a saved Codex login, then a SearXNG on `localhost:8080`. No key anywhere means search has nobody to call and says so. `--provider brave` if you'd rather pick.
 
 Reading is different, that one works with nothing in your env:
 
@@ -138,6 +138,7 @@ The details and the gotchas: [Searching](https://web.agntn.dev/guide/search), [F
 | Provider         | Auth                                                 | Does                | Filters                      | Pages |
 | ---------------- | ---------------------------------------------------- | ------------------- | ---------------------------- | ----- |
 | **brave**        | `BRAVE_API_KEY`                                      | search              | dates                        | yes   |
+| **ceramic**      | `CERAMIC_API_KEY`                                    | search              | none                         |       |
 | **context**      | `CONTEXT_DEV_API_KEY`                                | search, read        | domains                      |       |
 | **exa**          | `EXA_API_KEY`                                        | search, read        | domains, category, dates     |       |
 | **firecrawl**    | `FIRECRAWL_API_KEY`                                  | search, read        | domains, sources, categories |       |
