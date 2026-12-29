@@ -4,7 +4,9 @@ export type WebToolName =
   | "web_image_search"
   | "web_read"
   | "web_reveal"
-  | "web_providers";
+  | "web_providers"
+  | "web_search_many"
+  | "web_read_many";
 
 const PRESENTATION: Readonly<Record<WebToolName, { symbol: string; label: string }>> = {
   web_search: { symbol: "⌕", label: "Web Search" },
@@ -12,6 +14,8 @@ const PRESENTATION: Readonly<Record<WebToolName, { symbol: string; label: string
   web_read: { symbol: "↗", label: "Web Read" },
   web_reveal: { symbol: "◐", label: "Web Reveal" },
   web_providers: { symbol: "◫", label: "Web Providers" },
+  web_search_many: { symbol: "⌕", label: "Search Queries" },
+  web_read_many: { symbol: "↗", label: "Read Pages" },
 };
 
 /** Return the symbol and label used by native tool menus.

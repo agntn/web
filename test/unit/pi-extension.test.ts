@@ -51,7 +51,15 @@ describe("Pi extension", () => {
 
   it("registers reverse image search and portable read controls", () => {
     const tools = captureTools();
-    expect(tools.has("web_image_search")).toBe(true);
+    expect([...tools.keys()]).toEqual([
+      "web_search",
+      "web_image_search",
+      "web_read",
+      "web_reveal",
+      "web_providers",
+      "web_search_many",
+      "web_read_many",
+    ]);
     const read = tools.get("web_read");
     const schema = read?.parameters as {
       readonly properties?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
@@ -104,6 +112,48 @@ describe("Pi extension", () => {
 
     expect(renderedText(call)).toBe("◌ ⌕ Web Search terminal-safe search exa · top 5 · 1 filter");
     expect(renderedText(result)).toBe("✓ found 2 results · exa");
+  });
+
+  it.each([
+    {
+      name: "web_search_many",
+      args: { queries: ["first", "second"], provider: "all", maxResults: 8 },
+      row: "◌ ⌕ Search Queries 2 queries all · top 8",
+      activity: "Searching",
+      summary: "! 1 of 2 queries failed",
+    },
+    {
+      name: "web_read_many",
+      args: { urls: ["https://example.com/a", "https://example.com/b"], format: "markdown" },
+      row: "◌ ↗ Read Pages 2 pages markdown",
+      activity: "Reading",
+      summary: "! 1 of 2 pages failed",
+    },
+  ])("shows progress and failed items for $name", ({ name, args, row, activity, summary }) => {
+    const tool = captureTools().get(name);
+    if (!tool?.renderCall || !tool.renderResult) throw new Error(`Missing renderers for ${name}`);
+    const call: unknown = Reflect.apply(tool.renderCall, tool, [
+      args,
+      {},
+      { executionStarted: true, isPartial: true },
+    ]);
+    const partial: unknown = Reflect.apply(tool.renderResult, tool, [
+      { content: [] },
+      { expanded: false, isPartial: true },
+      {},
+      { isError: false },
+    ]);
+    const result: unknown = Reflect.apply(tool.renderResult, tool, [
+      { content: [], details: { result: [{ provider: "exa" }, { error: "down" }] } },
+      { expanded: false, isPartial: false },
+      {},
+      { isError: false },
+    ]);
+
+    expect(renderedText(call)).toBe(row);
+    expect(stringWidth(renderedText(call, 24))).toBeLessThanOrEqual(24);
+    expect(renderedText(partial)).toBe(`· ${activity}`);
+    expect(renderedText(result)).toBe(summary);
   });
 
   it("draws a reveal call and counts what the page hides", () => {
@@ -269,18 +319,22 @@ describe("Pi extension", () => {
     }
   });
 
-  it("rejects one continuation for a search batch", async () => {
-    const searchTool = captureTools().get("web_search");
-    if (!searchTool) throw new Error("web_search was not registered");
-    const execution: unknown = Reflect.apply(searchTool.execute.bind(searchTool), undefined, [
+  it.each([
+    { name: "web_search_many", args: { queries: ["first", "second"] } },
+    { name: "web_read_many", args: { urls: ["https://example.com"] } },
+  ])("rejects a continuation on $name", async ({ name, args }) => {
+    const tool = captureTools().get(name);
+    if (!tool) throw new Error(`${name} was not registered`);
+    expect(tool.parameters).not.toHaveProperty("properties.continuation");
+    const execution: unknown = Reflect.apply(tool.execute, tool, [
       "test-call",
-      { query: ["first", "second"], continuation: "opaque-token" },
+      { ...args, continuation: "opaque-token" },
       undefined,
       undefined,
       undefined,
     ]);
 
-    await expect(execution).rejects.toThrow("continuation is only supported for a single query");
+    await expect(execution).rejects.toThrow("Invalid arguments");
   });
 
   it("forwards the host cancellation signal through every network tool", async () => {
@@ -320,13 +374,18 @@ describe("Pi extension", () => {
     const searchTool = tools.get("web_search");
     const imageTool = tools.get("web_image_search");
     const readTool = tools.get("web_read");
-    if (!searchTool || !imageTool || !readTool) throw new Error("Web tool was not registered");
+    const searchMany = tools.get("web_search_many");
+    const readMany = tools.get("web_read_many");
+    if (!searchTool || !imageTool || !readTool || !searchMany || !readMany)
+      throw new Error("Web tool was not registered");
     const signal = new AbortController().signal;
 
     for (const [tool, params] of [
       [searchTool, { query: "test", provider: providerName }],
       [imageTool, { url: "https://example.com/image.jpg", provider: providerName }],
       [readTool, { url: "https://example.com", provider: providerName }],
+      [searchMany, { queries: ["test"], provider: providerName }],
+      [readMany, { urls: ["https://example.com"], provider: providerName }],
     ] as const) {
       await Reflect.apply(tool.execute.bind(tool), undefined, [
         "test-call",
@@ -337,7 +396,7 @@ describe("Pi extension", () => {
       ]);
     }
 
-    expect(receivedSignals).toEqual([signal, signal, signal]);
+    expect(receivedSignals).toEqual([signal, signal, signal, signal, signal]);
   });
 
   it("gives up after timeoutSeconds through web_search and web_read", async () => {
@@ -960,17 +1019,15 @@ describe("Pi extension", () => {
         expect.not.stringMatching(/Exa result[\s\S]*Exa result/),
       );
 
-      const batchExecution: unknown = Reflect.apply(
-        searchTool.execute.bind(searchTool),
+      const searchMany = captureTools().get("web_search_many");
+      if (!searchMany) throw new Error("web_search_many was not registered");
+      const batchExecution: unknown = Reflect.apply(searchMany.execute, searchMany, [
+        "test-batch-call",
+        { queries: ["first query", "second query"], provider: "all" },
         undefined,
-        [
-          "test-batch-call",
-          { query: ["first query", "second query"], provider: "all" },
-          undefined,
-          undefined,
-          undefined,
-        ],
-      );
+        undefined,
+        undefined,
+      ]);
       await expect(batchExecution).resolves.toHaveProperty(
         "content.0.text",
         expect.stringMatching(
@@ -1267,9 +1324,11 @@ describe("Pi extension", () => {
         },
       });
 
-      const batchExecution: unknown = Reflect.apply(readTool.execute.bind(readTool), undefined, [
+      const readMany = captureTools().get("web_read_many");
+      if (!readMany) throw new Error("web_read_many was not registered");
+      const batchExecution: unknown = Reflect.apply(readMany.execute, readMany, [
         "test-batch-call",
-        { url: ["https://example.com"] },
+        { urls: ["https://example.com"] },
         undefined,
         undefined,
         undefined,
@@ -1313,8 +1372,8 @@ describe("Pi extension", () => {
     }
     customProviderCleanups.push(register(BlankProvider));
     const tools = captureTools();
-    const searchTool = tools.get("web_search");
-    const readTool = tools.get("web_read");
+    const searchTool = tools.get("web_search_many");
+    const readTool = tools.get("web_read_many");
     if (!searchTool || !readTool) throw new Error("web tools were not registered");
     const run = (tool: CapturedTool, params: Readonly<Record<string, unknown>>) =>
       Reflect.apply(tool.execute.bind(tool), undefined, [
@@ -1326,25 +1385,26 @@ describe("Pi extension", () => {
       ]) as Promise<{ readonly details: Readonly<Record<string, unknown>> }>;
 
     const search = await run(searchTool, {
-      query: ["first", "second"],
+      queries: ["first", "second"],
       provider: providerName,
-      continuation: "",
       category: "",
       startPublishedDate: "",
     });
     const read = await run(readTool, {
-      url: ["https://example.com/a", "https://example.com/b"],
+      urls: ["https://example.com/a", "https://example.com/b"],
       provider: providerName,
-      continuation: "",
       format: "",
       targetSelector: "",
     });
 
-    expect(Array.isArray(search.details.result)).toBe(true);
-    expect(Array.isArray(read.details.result)).toBe(true);
+    expect(search.details.result).toMatchObject([{ query: "first" }, { query: "second" }]);
+    expect(read.details.result).toMatchObject([
+      { url: "https://example.com/a" },
+      { url: "https://example.com/b" },
+    ]);
   });
 
-  it("runs a JSON list sent as a string as a batch", async () => {
+  it("rejects lists on single tools before calling a provider and keeps plain text intact", async () => {
     const providerName = `listprovider${Math.random().toString(36).slice(2)}`;
     const queries: string[] = [];
     const urls: string[] = [];
@@ -1380,26 +1440,28 @@ describe("Pi extension", () => {
         undefined,
       ]) as Promise<{ readonly details: Readonly<Record<string, unknown>> }>;
     const tenQueries = Array.from({ length: 10 }, (_, index) => `query ${index + 1}`);
+    const pages = ["https://example.com/a", "https://example.com/b"];
+    for (const query of [tenQueries, JSON.stringify(tenQueries)]) {
+      await expect(run(searchTool, { query, provider: providerName })).rejects.toThrow(/query/i);
+    }
+    for (const url of [pages, ` ${JSON.stringify(pages)} `]) {
+      await expect(run(readTool, { url, provider: providerName })).rejects.toThrow(/url/i);
+    }
+    expect(queries).toEqual([]);
+    expect(urls).toEqual([]);
 
-    const search = await run(searchTool, {
-      query: JSON.stringify(tenQueries),
-      provider: providerName,
-    });
-    const read = await run(readTool, {
-      url: ' ["https://example.com/a", "https://example.com/b"] ',
-      provider: providerName,
-    });
     const literal = await run(searchTool, { query: "[draft] notes", provider: providerName });
-
-    expect(
-      (search.details.result as readonly { readonly query: string }[]).map(({ query }) => query),
-    ).toEqual(tenQueries);
-    expect(read.details.result).toEqual([
-      expect.objectContaining({ url: "https://example.com/a" }),
-      expect.objectContaining({ url: "https://example.com/b" }),
-    ]);
-    expect(urls).toEqual(["https://example.com/a", "https://example.com/b"]);
     expect(literal.details.result).toMatchObject({ provider: providerName });
+    expect(queries).toEqual(["[draft] notes"]);
+
+    const searchMany = tools.get("web_search_many");
+    const readMany = tools.get("web_read_many");
+    if (!searchMany || !readMany) throw new Error("Missing batch tools");
+    const search = await run(searchMany, { queries: tenQueries, provider: providerName });
+    const read = await run(readMany, { urls: pages, provider: providerName });
+    expect(search.details.result).toMatchObject(tenQueries.map((query) => ({ query })));
+    expect(read.details.result).toMatchObject(pages.map((url) => ({ url })));
+    expect(urls).toEqual(pages);
     expect(queries).toHaveLength(11);
     expect(new Set(queries)).toEqual(new Set([...tenQueries, "[draft] notes"]));
   });
@@ -1418,12 +1480,12 @@ describe("Pi host loader", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     try {
-      const readTool = (await registerThroughHostLoader()).get("web_read");
-      if (!readTool) throw new Error("web_read was not registered");
+      const readTool = (await registerThroughHostLoader()).get("web_read_many");
+      if (!readTool) throw new Error("web_read_many was not registered");
       const urls = ["https://example.com/a", "https://example.com/b", "https://example.com/c"];
       const result = (await Reflect.apply(readTool.execute.bind(readTool), undefined, [
         "host-batch-call",
-        { url: urls, provider: "jina" },
+        { urls, provider: "jina" },
         undefined,
         undefined,
         undefined,

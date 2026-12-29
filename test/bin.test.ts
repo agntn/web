@@ -114,7 +114,15 @@ const builds = [
   { from: "the bundle", env: { WEB_DIST: "1" } },
 ] as const;
 
-const toolNames = ["web_search", "web_image_search", "web_read", "web_reveal", "web_providers"];
+const toolNames = [
+  "web_search",
+  "web_image_search",
+  "web_read",
+  "web_reveal",
+  "web_providers",
+  "web_search_many",
+  "web_read_many",
+];
 
 /**
  * Connects an SDK client to `mcp`, closed when the test finishes.

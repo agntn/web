@@ -79,7 +79,7 @@ export default async function webExtension(pi: ExtensionAPI): Promise<void> {
   const tools = webTools();
   registerPiTools(pi, tools, {
     renderers: Object.fromEntries(
-      tools.map((tool) => [tool.name, statusRenderers(tool.name as WebToolName, tui)]),
+      tools.map((tool) => [tool.name, statusRenderers(tool.name, tui)]),
     ),
   });
 

@@ -22,7 +22,9 @@ The provider's response shape stays inside the adapter. The public API speaks no
 
 ## Tools and CLI
 
-One definition in `src/tools.ts` reaches MCP, Pi, OMP, the AI SDK and the CLI, so a fix never lands in one surface only. The CLI stays thin: no network code, human output and `--json` both, and formatting kept out of the core models. Provider name lists come from one export in `src/core/providers.ts`, never a copy per surface.
+MCP, Pi, OMP and the AI SDK share `webTools()` in `src/tools.ts`. Another command for batches? `web search` and `web read` already take lists, so `_many` stays out of the CLI.
+
+Keep network code out of the CLI and formatting out of the core models. Check both human output and `--json`. Provider name lists come from `src/core/providers.ts`, never a copy per surface.
 
 Static tool descriptions list the built in names, while execution checks the live registry. A host reads descriptions once per session, so a new built in provider shows up there only after a restart.
 

@@ -31,7 +31,14 @@ vi.mock("../../src/core/client.ts", () => ({
   })),
 }));
 
-import { providersTool, readTool, searchImageTool, searchTool } from "../../src/ai.ts";
+import {
+  providersTool,
+  readManyTool,
+  readTool,
+  searchImageTool,
+  searchManyTool,
+  searchTool,
+} from "../../src/ai.ts";
 import { EmptyQueryError, EmptyUrlError, HTTPError } from "../../src/core/errors.ts";
 import { Provider } from "../../src/core/provider.ts";
 import { register } from "../../src/core/registry.ts";
@@ -432,8 +439,8 @@ describe("searchTool", () => {
       .mockRejectedValueOnce(new Error("second query failed"));
 
     const outcomes = await run(
-      searchTool,
-      { query: ["first query", "second query"], provider: "exa" },
+      searchManyTool,
+      { queries: ["first query", "second query"], provider: "exa" },
       { toolCallId: "call-batch", messages: [] },
     );
 
@@ -459,8 +466,8 @@ describe("searchTool", () => {
     });
 
     const outcomes = await run(
-      searchTool,
-      { query: ["first query", "second query"], provider: "firecrawl" },
+      searchManyTool,
+      { queries: ["first query", "second query"], provider: "firecrawl" },
       { toolCallId: "call-batch-metadata", messages: [] },
     );
 
@@ -498,8 +505,8 @@ describe("searchTool", () => {
     });
 
     const outcomes = await run(
-      searchTool,
-      { query: ["fanout query"], provider: "all" },
+      searchManyTool,
+      { queries: ["fanout query"], provider: "all" },
       { toolCallId: "call-fanout-batch-metadata", messages: [] },
     );
 
@@ -532,8 +539,8 @@ describe("searchTool", () => {
     mockGetJSON.mockResolvedValue(braveResponse);
 
     const outcomes = await run(
-      searchTool,
-      { query: ["first query", "second query"], includeDomains: ["example.com"] },
+      searchManyTool,
+      { queries: ["first query", "second query"], includeDomains: ["example.com"] },
       { toolCallId: "call-batch-fallback", messages: [] },
     );
 
@@ -588,8 +595,8 @@ describe("searchTool", () => {
 
     await expect(
       run(
-        searchTool,
-        { query: queries, provider: "exa" },
+        searchManyTool,
+        { queries, provider: "exa" },
         { toolCallId: "call-large-batch", messages: [] },
       ),
     ).rejects.toThrow("must not have more than 10 items");
@@ -874,8 +881,8 @@ describe("searchTool", () => {
     mockPostJSON.mockRejectedValue(new Error("Exa unavailable"));
 
     const outcomes = await run(
-      searchTool,
-      { query: ["test"], provider: "all" },
+      searchManyTool,
+      { queries: ["test"], provider: "all" },
       { toolCallId: "call-all-batch-failure", messages: [] },
     );
 
@@ -1143,8 +1150,8 @@ describe("readTool", () => {
       { toolCallId: "read-auto-scalar", messages: [] },
     );
     const batch = await run(
-      readTool,
-      { url: ["https://example.com"], provider: "auto" },
+      readManyTool,
+      { urls: ["https://example.com"], provider: "auto" },
       { toolCallId: "read-auto-batch", messages: [] },
     );
 
@@ -1198,8 +1205,8 @@ describe("readTool", () => {
       .mockRejectedValueOnce(new Error("second read failed"));
 
     const outcomes = await run(
-      readTool,
-      { url: ["https://example.com/one", "https://example.com/two"] },
+      readManyTool,
+      { urls: ["https://example.com/one", "https://example.com/two"] },
       { toolCallId: "read-batch", messages: [] },
     );
 
@@ -1219,7 +1226,7 @@ describe("readTool", () => {
     const urls = Array.from({ length: 11 }, (_, index) => `https://example.com/${index}`);
 
     await expect(
-      run(readTool, { url: urls }, { toolCallId: "read-large-batch", messages: [] }),
+      run(readManyTool, { urls }, { toolCallId: "read-large-batch", messages: [] }),
     ).rejects.toThrow("must not have more than 10 items");
     expect(mockGetJSON).not.toHaveBeenCalled();
   });

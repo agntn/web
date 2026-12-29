@@ -47,7 +47,8 @@ import { Provider } from "../src/core/provider.ts";
 import { register } from "../src/core/registry.ts";
 import type { ProviderConfig, SearchResult } from "../src/core/types.ts";
 
-const [searchDefinition, imageSearchDefinition, readDefinition] = webTools();
+const [searchDefinition, imageSearchDefinition, readDefinition, , , manySearch, manyRead] =
+  webTools();
 
 type Args = Readonly<Record<string, unknown>>;
 type Signal = Readonly<AbortSignal> | undefined;
@@ -55,6 +56,8 @@ type Signal = Readonly<AbortSignal> | undefined;
 /* Executors without the schema, as `definition.execute` runs; each answers `result`. */
 const executeSearch = async (args: Args, signal?: Signal) =>
   dataOf((await searchDefinition.execute(args as never, signal ? { signal } : {})).details);
+const executeSearchMany = async (args: Args) =>
+  dataOf((await manySearch.execute(args as never, {})).details);
 const executeImageSearch = async (args: Args, signal?: Signal) =>
   dataOf((await imageSearchDefinition.execute(args as never, signal ? { signal } : {})).details);
 const executeRead = async (args: Args, signal?: Signal) =>
@@ -158,6 +161,8 @@ describe("web MCP server", () => {
       "web_read",
       "web_reveal",
       "web_providers",
+      "web_search_many",
+      "web_read_many",
     ]);
     expect(response.tools.map((tool) => tool.title)).toEqual([
       "⌕ Web Search",
@@ -165,9 +170,15 @@ describe("web MCP server", () => {
       "↗ Web Read",
       "◐ Web Reveal",
       "◫ Web Providers",
+      "⌕ Search Queries",
+      "↗ Read Pages",
     ]);
     for (const tool of response.tools) {
-      expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+      expect(tool.annotations).toMatchObject({
+        title: tool.title,
+        readOnlyHint: true,
+        destructiveHint: false,
+      });
     }
     const providers = response.tools.find((tool) => tool.name === "web_providers");
     expect(providers?.annotations).toMatchObject({ openWorldHint: false });
@@ -195,12 +206,37 @@ describe("web MCP server", () => {
     expect(readInput.properties.images).toMatchObject({ type: "boolean" });
   });
 
+  it("distinguishes one input from a bounded list in discovery", async () => {
+    const { tools } = await (await connectTestClient()).listTools();
+    for (const [name, key, plural, item] of [
+      ["web_search", "query", "queries", "news"],
+      ["web_read", "url", "urls", "https://example.com"],
+    ] as const) {
+      const single = tools.find((tool) => tool.name === name)!;
+      const many = tools.find((tool) => tool.name === `${name}_many`)!;
+      expect(Value.Check(single.inputSchema as TSchema, { [key]: [item] })).toBe(false);
+      expect(
+        Value.Check(single.outputSchema as TSchema, {
+          result: [{ [key]: item, error: "timeout" }],
+        }),
+      ).toBe(false);
+      const accepts = (values: unknown) =>
+        Value.Check(many.inputSchema as TSchema, { [plural]: values });
+      expect(accepts([item])).toBe(true);
+      expect(accepts(Array.from({ length: 10 }, () => item))).toBe(true);
+      expect(accepts(Array.from({ length: 11 }, () => item))).toBe(false);
+      expect(accepts([])).toBe(false);
+      expect(accepts([item, " "])).toBe(false);
+      expect(accepts(item)).toBe(false);
+    }
+  });
+
   it("advertises a time budget on web_search and web_read", async () => {
     const client = await connectTestClient();
 
     const response = await client.listTools();
 
-    for (const name of ["web_search", "web_read"]) {
+    for (const name of ["web_search", "web_read", "web_search_many", "web_read_many"]) {
       const tool = response.tools.find((candidate) => candidate.name === name);
       const input = tool?.inputSchema as {
         readonly properties: Readonly<Record<string, unknown>>;
@@ -220,6 +256,8 @@ describe("web MCP server", () => {
       web_search: {
         result: { provider: 42, results: [], ignoredFilters: [], undeclaredFilters: [] },
       },
+      web_search_many: { result: [{ query: "news", error: 42 }] },
+      web_read_many: { result: [{ url: "https://example.com", error: 42 }] },
       web_image_search: { result: [{ pageUrl: 42 }] },
       web_read: {
         result: {
@@ -252,10 +290,9 @@ describe("web MCP server", () => {
       );
     }
 
-    const searchTool = tools.find((tool) => tool.name === "web_search");
-    if (!searchTool?.outputSchema) throw new TypeError("Missing web_search output schema");
+    const searchManyTool = tools.find((tool) => tool.name === "web_search_many");
     expect(
-      Value.Check(searchTool.outputSchema as TSchema, {
+      Value.Check(searchManyTool!.outputSchema as TSchema, {
         result: [
           {
             query: "fanout query",
@@ -266,6 +303,8 @@ describe("web MCP server", () => {
         ],
       }),
     ).toBe(false);
+    const searchTool = tools.find((tool) => tool.name === "web_search");
+    if (!searchTool?.outputSchema) throw new TypeError("Missing web_search output schema");
     expect(
       Value.Check(searchTool.outputSchema as TSchema, {
         result: {
@@ -616,8 +655,8 @@ describe("web MCP server", () => {
     const client = await connectTestClient();
 
     const response = await client.callTool({
-      name: "web_search",
-      arguments: { query: ["test query"], provider: "all" },
+      name: "web_search_many",
+      arguments: { queries: ["test query"], provider: "all" },
     });
 
     expect(response.isError).toBeUndefined();
@@ -686,8 +725,8 @@ describe("web MCP server", () => {
     const client = await connectTestClient();
 
     const response = await client.callTool({
-      name: "web_search",
-      arguments: { query: ["first query", "second query"], provider: "jina" },
+      name: "web_search_many",
+      arguments: { queries: ["first query", "second query"], provider: "jina" },
     });
 
     expect(response.isError).toBeUndefined();
@@ -771,8 +810,11 @@ describe("web MCP server", () => {
       });
     const client = await connectTestClient();
     const response = await client.callTool({
-      name: "web_read",
-      arguments: { provider: "firecrawl", url: ["https://example.com/a", "https://example.com/b"] },
+      name: "web_read_many",
+      arguments: {
+        provider: "firecrawl",
+        urls: ["https://example.com/a", "https://example.com/b"],
+      },
     });
 
     const text = (response.content as Array<{ text: string }>)[0]?.text ?? "";
@@ -926,9 +968,9 @@ describe("web MCP server", () => {
     const client = await connectTestClient();
 
     const response = await client.callTool({
-      name: "web_read",
+      name: "web_read_many",
       arguments: {
-        url: ["https://example.com/one", "https://example.com/two"],
+        urls: ["https://example.com/one", "https://example.com/two"],
         provider: "auto",
       },
     });
@@ -1016,18 +1058,19 @@ describe("web MCP server", () => {
     expect(response.structuredContent).toEqual({ result: payload });
   });
 
-  it("rejects one continuation for a search batch", async () => {
+  it("rejects a shared continuation even for one item", async () => {
     const client = await connectTestClient();
-
-    const response = await client.callTool({
-      name: "web_search",
-      arguments: { query: ["first", "second"], continuation: "opaque-token" },
-    });
-
-    expect(response.isError).toBe(true);
-    expect((response.content as Array<{ type: string; text: string }>)[0]?.text).toContain(
-      "continuation is only supported for a single query",
-    );
+    for (const [name, args] of [
+      ["web_search_many", { queries: ["first"] }],
+      ["web_read_many", { urls: ["https://example.com"] }],
+    ] as const) {
+      const response = await client.callTool({
+        name,
+        arguments: { ...args, continuation: "opaque-token" },
+      });
+      expect(response.isError).toBe(true);
+      expect((response.content as Array<{ text: string }>)[0]?.text).toContain("continuation");
+    }
   });
 
   it("rejects arguments that miss the schema", async () => {
@@ -1231,7 +1274,7 @@ describe("web MCP executors", () => {
       errors: [{ provider: "brave", error: "The operation deadline was exceeded" }],
     });
     const batch = expect(
-      executeSearch({ query: ["one", "two"], provider: "all", timeoutSeconds: 1 }),
+      executeSearchMany({ queries: ["one", "two"], provider: "all", timeoutSeconds: 1 }),
     ).resolves.toEqual([
       expect.objectContaining({
         query: "one",
@@ -1264,55 +1307,44 @@ describe("web MCP executors", () => {
     await pending;
   });
 
-  it("takes a JSON list a host sent as a string for a batch", async () => {
+  it("refuses real and serialized batches on single tools before any request", async () => {
+    for (const query of [["first", "second"], '["first","second"]', "[]"]) {
+      await expect(executeSearch({ query, provider: "jina" })).rejects.toThrow("web_search_many");
+    }
+    for (const url of [["https://example.com"], '["https://example.com"]', " [] "]) {
+      await expect(executeRead({ url, provider: "jina" })).rejects.toThrow("web_read_many");
+    }
+    expect(mockGetJSON).not.toHaveBeenCalled();
+    expect(mockPostJSON).not.toHaveBeenCalled();
+  });
+
+  it("keeps literal brackets in a search query", async () => {
     vi.stubEnv("EXA_API_KEY", "test-exa");
-    mockGetJSON.mockImplementation(async (url: string) => ({
-      code: 200,
-      status: 20_000,
-      data: { url, content: "page" },
-    }));
     mockPostJSON.mockResolvedValue({ requestId: "request", results: [] });
-
-    const read = await executeRead({
-      url: '["https://example.com/a","https://example.com/b"]',
-      provider: "jina",
-    });
     await executeSearch({ query: "[draft notes", provider: "exa" });
-
-    expect(read).toEqual([
-      expect.objectContaining({ url: "https://example.com/a" }),
-      expect.objectContaining({ url: "https://example.com/b" }),
-    ]);
-    expect(mockGetJSON).toHaveBeenCalledTimes(2);
     expect(mockPostJSON.mock.calls[0]?.[1]).toMatchObject({ query: "[draft notes" });
-    const search = await executeSearch({
-      query: JSON.stringify(["first query", "second query"]),
-      provider: "exa",
-    });
-    expect(search).toEqual([
-      expect.objectContaining({ query: "first query", provider: "exa" }),
-      expect.objectContaining({ query: "second query", provider: "exa" }),
-    ]);
-    expect(mockPostJSON.mock.calls.slice(1).map(([, body]): unknown => body)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ query: "first query" }),
-        expect.objectContaining({ query: "second query" }),
-      ]),
-    );
-    await expect(executeSearch({ query: "[]", provider: "exa" })).rejects.toThrow(
-      "Batch must contain at least one query",
-    );
-    await expect(executeRead({ url: " [] ", provider: "jina" })).rejects.toThrow(
-      "Batch must contain at least one URL",
-    );
-    await expect(
-      executeSearch({
-        query: JSON.stringify(Array.from({ length: 11 }, (_, index) => `query ${index}`)),
-        provider: "exa",
-      }),
-    ).rejects.toBeInstanceOf(RangeError);
-    expect(mockPostJSON).toHaveBeenCalledTimes(3);
-    expect(mockGetJSON).toHaveBeenCalledTimes(2);
+  });
+
+  it("guards batch inputs even when the host skips the schema", async () => {
+    for (const [tool, key] of [
+      [manySearch, "queries"],
+      [manyRead, "urls"],
+    ] as const) {
+      for (const [values, reason] of [
+        ["one", ToolInputError],
+        [[], TypeError],
+        [["one", 2], ToolInputError],
+        [[" "], key === "queries" ? EmptyQueryError : EmptyUrlError],
+        [Array.from({ length: 11 }, () => "one"), RangeError],
+      ] as const) {
+        await expect(tool.execute({ [key]: values } as never, {})).rejects.toBeInstanceOf(reason);
+      }
+      await expect(
+        tool.execute({ [key]: ["one"], continuation: "token" } as never, {}),
+      ).rejects.toThrow("continuation");
+    }
+    expect(mockPostJSON).not.toHaveBeenCalled();
+    expect(mockGetJSON).not.toHaveBeenCalled();
   });
 
   it("rejects a time budget outside the schema when a host skips validation", async () => {

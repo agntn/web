@@ -3,7 +3,7 @@ import { ToolInputError, type ToolResult } from "@agntn/tools";
 import { searchAllDetailed, searchProviderDetailed, searchWithFallback } from "./core/all.ts";
 import { readBatchDetailed, searchBatch, serializedBatch } from "./core/batch.ts";
 import { type CodexHostAuth, withCodexHostAuth } from "./core/codex-auth.ts";
-import { EmptyImageUrlError, EmptyQueryError } from "./core/errors.ts";
+import { EmptyImageUrlError, EmptyQueryError, EmptyUrlError } from "./core/errors.ts";
 import { batchWithoutRepeatedEvidence, withoutRepeatedEvidence } from "./core/evidence.ts";
 import { deadlineAfterSeconds } from "./core/execution.ts";
 import { searchByImage } from "./core/image.ts";
@@ -35,24 +35,26 @@ import { runtimeInfo } from "./version.ts";
 /** Untrusted arguments: `definition.execute` runs without the core's validation. */
 type Args = Readonly<Record<string, unknown>>;
 
+type InputMode = "single" | "many" | "cli";
+
 /** What every tool answers with: the text the model reads and the data as `result`. */
 export type WebToolResult = ToolResult<{ readonly result: unknown }>;
 
 /**
- * Searches one provider, the automatic order, every provider, or a batch of queries.
- *
- * A Pi or OMP host lends its own OpenAI Codex login for the call.
+ * Pi and OMP can lend a Codex login for this search.
  * @param {Args} args - Tool arguments.
+ * @param mode - Which input the caller accepts.
  * @param signal - Cancellation from the host.
  * @param host - Pi's or OMP's `ctx`, anything else on other surfaces.
  * @returns {Promise<WebToolResult>} Model text and the search payload.
  */
 export async function search(
   args: Args,
+  mode: InputMode,
   signal?: Readonly<AbortSignal>,
   host?: unknown,
 ): Promise<WebToolResult> {
-  const query = searchInputArg(args.query);
+  const query = operationInput(args, "query", mode);
   const provider = searchProviderArg(args.provider);
   const options: SearchPageOptions = {
     maxResults: cappedResults(args.maxResults),
@@ -118,28 +120,27 @@ export async function searchImage(
 }
 
 /**
- * Reads one URL or a batch, with automatic fallback when no reader is named.
+ * Only the CLI reads whole pages by default.
  * @param {Args} args - Tool arguments.
+ * @param mode - Which input the caller accepts.
  * @param signal - Cancellation from the host.
- * @param bounded - Cut at the agent default without `maxChars`; the CLI prints pages whole.
  * @returns {Promise<WebToolResult>} Model text and the read payload.
  */
 export async function read(
   args: Args,
+  mode: InputMode,
   signal?: Readonly<AbortSignal>,
-  bounded = true,
 ): Promise<WebToolResult> {
-  const urlInput = typeof args.url === "string" ? serializedBatch(args.url) : args.url;
-  const urls = Array.isArray(urlInput) ? stringListArg("url", urlInput) : undefined;
+  const input = operationInput(args, "url", mode);
   const continuation = stringArg("continuation", args.continuation);
-  if (urls !== undefined && continuation !== undefined) {
+  if (typeof input !== "string" && continuation !== undefined) {
     throw new ToolInputError(["continuation is only supported for a single URL"]);
   }
   const options = {
     provider: readProviderArg(args.provider),
     format: readFormatArg(args.format),
     maxTokens: intArg("maxTokens", args.maxTokens),
-    maxChars: readMaxCharsArg(args.maxChars, bounded),
+    maxChars: readMaxCharsArg(args.maxChars, mode !== "cli"),
     continuation,
     links: boolArg("links", args.links),
     images: boolArg("images", args.images),
@@ -150,11 +151,11 @@ export async function read(
     deadline: deadlineAfterSeconds(intArg("timeoutSeconds", args.timeoutSeconds)),
     signal,
   };
-  if (urls !== undefined) {
-    const outcomes = await readBatchDetailed(urls, options);
+  if (typeof input !== "string") {
+    const outcomes = await readBatchDetailed(input, options);
     return answer(readBatchText(outcomes), outcomes);
   }
-  const result = await readUrlDetailed(typeof urlInput === "string" ? urlInput : "", options);
+  const result = await readUrlDetailed(input, options);
   return answer(readText(result), result);
 }
 
@@ -262,10 +263,44 @@ function stringArg(name: string, value: unknown): string | undefined {
   return optionalText(value);
 }
 
-function searchInputArg(value: unknown): string | readonly string[] {
-  if (Array.isArray(value)) return stringListArg("query", value);
-  if (typeof value !== "string" || !value.trim()) throw new EmptyQueryError();
-  return serializedBatch(value);
+/**
+ * Only the CLI infers a batch from its arguments.
+ * @param args - Untrusted tool arguments.
+ * @param key - Single input name.
+ * @param mode - Which caller picked the operation.
+ * @returns {string | readonly string[]} One input or an ordered batch.
+ */
+function operationInput(
+  args: Args,
+  key: "query" | "url",
+  mode: InputMode,
+): string | readonly string[] {
+  const plural = key === "query" ? "queries" : "urls";
+  if (mode === "single") return singleInput(args, key, plural);
+  const values = args[plural];
+  if (key in args || !isStringList(values)) {
+    throw new ToolInputError([`${plural} must be an array of strings`]);
+  }
+  if (mode === "cli") return values.length === 1 ? serializedBatch(values[0]!) : values;
+  if (args.continuation !== undefined) {
+    throw new ToolInputError([
+      `continuation is only supported for a single ${key === "query" ? "query" : "URL"}`,
+    ]);
+  }
+  return values;
+}
+
+function singleInput(args: Args, key: "query" | "url", plural: "queries" | "urls"): string {
+  const raw = args[key];
+  const value = typeof raw === "string" ? serializedBatch(raw) : raw;
+  if (plural in args || Array.isArray(value)) {
+    const tool = key === "query" ? "web_search_many" : "web_read_many";
+    throw new ToolInputError([`${key} takes one value. Pass a list as ${plural} to ${tool}.`]);
+  }
+  if (typeof value !== "string" || !value.trim()) {
+    throw key === "query" ? new EmptyQueryError() : new EmptyUrlError();
+  }
+  return value;
 }
 
 /**
@@ -370,17 +405,14 @@ function boolArg(name: string, value: unknown): boolean | undefined {
 
 function stringArrayArg(name: string, value: unknown): readonly string[] | undefined {
   if (value === undefined) return undefined;
-  if (!Array.isArray(value)) throw new ToolInputError([`${name} must be an array of strings`]);
-  return stringListArg(name, value, `${name} must be an array of strings`);
+  if (!isStringList(value)) throw new ToolInputError([`${name} must be an array of strings`]);
+  return value;
 }
 
-function stringListArg(
-  name: string,
-  value: readonly unknown[],
-  message = `${name} must be a string or an array of strings`,
-): readonly string[] {
-  return value.map((item) => {
-    if (typeof item !== "string") throw new ToolInputError([message]);
-    return item;
-  });
+function isStringList(value: unknown): value is readonly string[] {
+  if (!Array.isArray(value)) return false;
+  for (const item of value) {
+    if (typeof item !== "string") return false;
+  }
+  return true;
 }

@@ -95,7 +95,8 @@ const adaptersTitle = `${total[0]!.toUpperCase()}${total.slice(1)} adapters, one
       to="/guide/agents"
       link="AI SDK, MCP, Pi and OMP"
       :checks="[
-        'web_search, web_image_search, web_read, web_reveal and web_providers, same schema on every surface',
+        'web_search, web_image_search, web_read, web_reveal and web_providers',
+        'Got a list? web_search_many and web_read_many keep the answers in order, errors and all',
         'Provider names are checked against the live registry, so a custom provider works in a tool call too',
         'The host abort signal cancels the provider request. Reads default to 20 000 characters',
       ]"

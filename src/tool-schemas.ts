@@ -19,7 +19,7 @@ const strictObject = <T extends TProperties>(properties: T) =>
   Type.Object(properties, { additionalProperties: false });
 
 /**
- * The search arguments past `query`, shared by the tool and the command that batches its words.
+ * Search options shared by the tools and the CLI.
  * @returns {TProperties} Optional search properties.
  */
 function searchOptionProperties() {
@@ -92,8 +92,7 @@ function searchOptionProperties() {
     ),
     timeoutSeconds: Type.Optional(
       Type.Integer({
-        description:
-          "Give up after this many seconds. Fan-out and batch return what finished by then and report the rest as errors.",
+        description: "Time budget in seconds. Unfinished queries or providers report errors.",
         minimum: 1,
         maximum: MAX_AGENT_TIMEOUT_SECONDS,
       }),
@@ -102,7 +101,7 @@ function searchOptionProperties() {
 }
 
 /**
- * The read arguments past `url`, shared by the tool and the command that batches its words.
+ * Read options shared by the tools and the CLI.
  * @returns {TProperties} Optional read properties, `noCache` left to each caller.
  */
 function readOptionProperties() {
@@ -155,8 +154,7 @@ function readOptionProperties() {
     ),
     timeoutSeconds: Type.Optional(
       Type.Integer({
-        description:
-          "Give up after this many seconds. A batch returns the URLs that finished by then and reports the rest as errors.",
+        description: "Time budget in seconds. Unfinished reads report errors.",
         minimum: 1,
         maximum: MAX_AGENT_TIMEOUT_SECONDS,
       }),
@@ -164,33 +162,7 @@ function readOptionProperties() {
   };
 }
 
-/**
- * A query or URL alone, or a batch of them.
- * @param description - What the model reads about the property.
- * @returns {TUnion} One non-empty string, or a bounded array of them.
- */
-function oneOrBatch(description: string) {
-  return Type.Union(
-    [
-      Type.String({ minLength: 1 }),
-      Type.Array(Type.String({ minLength: 1 }), { minItems: 1, maxItems: MAX_BATCH_ITEMS }),
-    ],
-    { description },
-  );
-}
-
-/**
- * Words of a command line, each one query or URL of a batch.
- * @param description - What `--help` says about the words.
- * @returns {TArray} A bounded array of non-empty strings.
- */
-function batchWords(description: string) {
-  return Type.Array(Type.String({ minLength: 1 }), {
-    minItems: 1,
-    maxItems: MAX_BATCH_ITEMS,
-    description,
-  });
-}
+const batchBounds = { minItems: 1, maxItems: MAX_BATCH_ITEMS };
 
 /**
  * Input schemas of the tools and of the two commands that take a batch as words.
@@ -199,16 +171,27 @@ function batchWords(description: string) {
 export function webInputSchemas() {
   const search = searchOptionProperties();
   const read = readOptionProperties();
+  const { continuation: _searchContinuation, ...manySearch } = search;
+  const { continuation: _readContinuation, ...manyRead } = read;
+  const item = Type.String({ minLength: 1, pattern: "\\S" });
+  const word = Type.String({ minLength: 1 });
   const noCache = Type.Optional(
     Type.Boolean({ description: "Bypass provider cache when supported." }),
   );
   return {
     search: strictObject({
-      query: oneOrBatch("Search query, or a batch of search queries"),
+      query: Type.String({ description: "One search query", minLength: 1 }),
       ...search,
     }),
+    searchMany: strictObject({
+      queries: Type.Array(item, { ...batchBounds, description: "Search queries in input order" }),
+      ...manySearch,
+    }),
     searchCommand: strictObject({
-      queries: batchWords("Search query; pass more than one quoted query for a batch"),
+      queries: Type.Array(word, {
+        ...batchBounds,
+        description: "Search query; pass more than one quoted query for a batch",
+      }),
       ...search,
     }),
     searchImage: strictObject({
@@ -226,9 +209,21 @@ export function webInputSchemas() {
         }),
       ),
     }),
-    read: strictObject({ url: oneOrBatch("URL to read, or a batch of URLs"), ...read, noCache }),
+    read: strictObject({
+      url: Type.String({ description: "One URL to read", minLength: 1 }),
+      ...read,
+      noCache,
+    }),
+    readMany: strictObject({
+      urls: Type.Array(item, { ...batchBounds, description: "URLs to read in input order" }),
+      ...manyRead,
+      noCache,
+    }),
     readCommand: strictObject({
-      urls: batchWords("URL to read; pass more URLs for a batch"),
+      urls: Type.Array(word, {
+        ...batchBounds,
+        description: "URL to read; pass more URLs for a batch",
+      }),
       ...read,
       cache: Type.Optional(
         Type.Boolean({
@@ -400,16 +395,11 @@ export function webOutputSchemas() {
     }),
   ]);
   return {
-    search: strictObject({
-      result: Type.Union([searchProviderResult, searchAllResponse, Type.Array(searchBatchItem)]),
-    }),
+    search: strictObject({ result: Type.Union([searchProviderResult, searchAllResponse]) }),
+    searchMany: strictObject({ result: Type.Array(searchBatchItem) }),
     searchImage: strictObject({ result: Type.Array(imageSearchResult) }),
-    read: strictObject({
-      result: Type.Union([
-        strictObject({ result: readResult, ...readProvenance }),
-        Type.Array(readBatchItem),
-      ]),
-    }),
+    read: strictObject({ result: strictObject({ result: readResult, ...readProvenance }) }),
+    readMany: strictObject({ result: Type.Array(readBatchItem) }),
     reveal: strictObject({ result: revealResult() }),
     providers: strictObject({ result: providersResult() }),
   };
