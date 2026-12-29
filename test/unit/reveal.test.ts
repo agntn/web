@@ -1681,6 +1681,23 @@ describe("revealHtml", () => {
     ]);
   });
 
+  it("resolves each base against the page and other links against the first base", () => {
+    const url = "https://example.com/docs/page.html";
+    const html = [
+      '<base href="assets/">',
+      '<base href="../other/">',
+      '<link rel="icon" href="icon.png">',
+      '<link rel="stylesheet" href="site.css">',
+    ].join("");
+
+    expect(ofKind(revealHtml(html, { url }), "link").map(({ value }) => value)).toEqual([
+      "https://example.com/docs/assets/",
+      "https://example.com/other/",
+      "https://example.com/docs/assets/icon.png",
+    ]);
+    expect(linkedStylesheets(html, { url })).toEqual(["https://example.com/docs/assets/site.css"]);
+  });
+
   it("resolves links and scripts against the page and its base", () => {
     const html = [
       "<head><base href='https://cdn.example.net/assets/'>",
